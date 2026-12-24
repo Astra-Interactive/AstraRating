@@ -4,6 +4,7 @@ import io.github.reactivecircus.cache4k.Cache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import ru.astrainteractive.astrarating.data.exposed.rating.api.RefreshingCacheSource
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
@@ -13,7 +14,7 @@ internal class RefreshingCache<K : Any, V : Any>(
     maximumSize: Long = Long.MAX_VALUE,
     private val updateAfterAccess: Duration = Duration.INFINITE,
     private val coroutineScope: CoroutineScope,
-    private val update: suspend (K) -> V?
+    private val source: RefreshingCacheSource<K, V>
 ) {
     private val cache: Cache<K, Entry<V>> = Cache.Builder<K, Entry<V>>()
         .maximumCacheSize(maximumSize)
@@ -22,7 +23,7 @@ internal class RefreshingCache<K : Any, V : Any>(
         .build()
 
     private suspend fun refreshAndGet(key: K): V? {
-        return update.invoke(key)?.let { updated ->
+        return source.fetch(key)?.let { updated ->
             val entry = Entry(updated)
             cache.put(key, entry)
             entry.value

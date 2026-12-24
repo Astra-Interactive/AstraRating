@@ -18,10 +18,7 @@ class EventModule(
     bukkitModule: BukkitModule
 ) {
     private val lowerKillerRatingUseCase by lazy {
-        LowerKillerRatingUseCase(
-            ratingRepository = ratingRepository,
-            configKrate = coreModule.configKrate
-        )
+        LowerKillerRatingUseCase(ratingRepository = ratingRepository, configKrate = coreModule.configKrate)
     }
 
     private val killEvent by lazy {

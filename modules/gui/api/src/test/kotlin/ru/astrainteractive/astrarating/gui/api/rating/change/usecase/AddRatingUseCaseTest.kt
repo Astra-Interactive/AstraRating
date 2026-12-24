@@ -256,7 +256,7 @@ class AddRatingUseCaseTest {
 
             val reported = repository.insertedRatings.single().reported
             assertEquals(ratedPlayer.name, reported.minecraftName)
-            assertEquals(reported, repository.findUser(ratedPlayer.uuid).getOrThrow())
+            assertEquals(reported, repository.fetchUser(ratedPlayer.uuid).getOrThrow())
         }
     }
 
@@ -280,7 +280,7 @@ class AddRatingUseCaseTest {
 
             val renamed = stored.copy(minecraftName = ratedPlayer.name)
             assertEquals(renamed, repository.insertedRatings.single().reported)
-            assertEquals(renamed, repository.findUser(ratedPlayer.uuid).getOrThrow())
+            assertEquals(renamed, repository.fetchUser(ratedPlayer.uuid).getOrThrow())
         }
     }
 

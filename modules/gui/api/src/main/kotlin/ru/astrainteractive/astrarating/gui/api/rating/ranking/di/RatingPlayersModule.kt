@@ -9,10 +9,7 @@ class RatingPlayersModule(
     private val ratedUsersCache: RatedUsersCache,
     private val dispatchers: KotlinDispatchers
 ) {
-    fun createAllRatingsComponent(): RatingPlayersComponent {
-        return DefaultRatingPlayersComponent(
-            ratedUsersCache = ratedUsersCache,
-            dispatchers = dispatchers
-        )
+    fun buildAllRatingsComponent(): RatingPlayersComponent {
+        return DefaultRatingPlayersComponent(ratedUsersCache = ratedUsersCache, dispatchers = dispatchers)
     }
 }

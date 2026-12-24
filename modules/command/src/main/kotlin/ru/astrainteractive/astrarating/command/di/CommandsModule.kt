@@ -32,7 +32,7 @@ class CommandsModule(
             commandExceptionHandler = commandExceptionHandler,
             lifecyclePlugin = lifecyclePlugin,
             translationKrate = coreModule.translationKrate
-        ).create(),
+        ).build(),
         RatingLiteralArgumentBuilder(
             commandExceptionHandler = commandExceptionHandler,
             ratingCommandExecutor = RatingCommandExecutor(
@@ -44,7 +44,7 @@ class CommandsModule(
             ),
             multiplatformCommand = coreModule.multiplatformCommand,
             platformServer = platformServer,
-        ).create()
+        ).build()
     )
     val lifecycle: Lifecycle by lazy {
         Lifecycle.Lambda(

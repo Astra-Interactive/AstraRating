@@ -14,10 +14,8 @@ class BukkitModule(
         DefaultInventoryClickEvent()
     }
 
-    val bstats = {
-        @Suppress("MagicNumber")
-        Metrics(plugin, 15801)
-    }
+    @Suppress("MagicNumber")
+    val bstats = { Metrics(plugin, 15801) }
 
     val eventListener by lazy {
         EventListener.Default()

@@ -19,21 +19,27 @@ internal sealed interface Coloring {
     @SerialName("EQUALS")
     @Serializable
     data class Equals(
+        @SerialName("value")
         override val value: Int,
+        @SerialName("color")
         override val color: String = "#FFFFFF"
     ) : Coloring
 
     @SerialName("LESS")
     @Serializable
     data class Less(
+        @SerialName("value")
         override val value: Int,
+        @SerialName("color")
         override val color: String = "#FFFFFF"
     ) : Coloring
 
     @SerialName("MORE")
     @Serializable
     data class More(
+        @SerialName("value")
         override val value: Int,
+        @SerialName("color")
         override val color: String = "#FFFFFF"
     ) : Coloring
 }

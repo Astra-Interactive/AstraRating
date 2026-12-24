@@ -9,6 +9,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import ru.astrainteractive.astralibs.util.YamlStringFormat
+import ru.astrainteractive.astrarating.core.settings.model.AstraRatingConfig
 import ru.astrainteractive.astrarating.data.dao.rating.model.NewUser
 import ru.astrainteractive.astrarating.data.dao.rating.model.RatingStorageError
 import ru.astrainteractive.astrarating.data.dao.rating.model.RatingType
@@ -17,6 +18,9 @@ import ru.astrainteractive.astrarating.data.dao.rating.model.UserRating
 import ru.astrainteractive.astrarating.data.exposed.di.ExposedModule
 import ru.astrainteractive.astrarating.data.exposed.model.DbRatingConfiguration
 import ru.astrainteractive.astrarating.data.exposed.table.UserRatingTable
+import ru.astrainteractive.klibs.kstorage.api.CachedKrate
+import ru.astrainteractive.klibs.kstorage.api.asCachedMutableKrate
+import ru.astrainteractive.klibs.kstorage.api.impl.DefaultMutableKrate
 import ru.astrainteractive.klibs.mikro.exposed.model.DatabaseConfiguration
 import java.nio.file.Files
 import java.util.UUID
@@ -37,14 +41,16 @@ class ExposedRatingRepositoryTest {
         get() = ExposedRatingRepository(
             databaseFlow = requireModule.databaseFlow,
             clock = Clock.System,
-            isDebugProvider = { false }
+            configKrate = buildConfigKrate(debug = false)
         )
 
     private val randomUser: NewUser
-        get() = NewUser(
-            minecraftUUID = UUID.randomUUID(),
-            minecraftName = UUID.randomUUID().toString(),
-        )
+        get() = NewUser(minecraftUUID = UUID.randomUUID(), minecraftName = UUID.randomUUID().toString())
+
+    private fun buildConfigKrate(debug: Boolean): CachedKrate<AstraRatingConfig> {
+        return DefaultMutableKrate(factory = { AstraRatingConfig(debug = debug) }, loader = { null })
+            .asCachedMutableKrate()
+    }
 
     private suspend fun insertRandomUser(): User = repository.insertUser(randomUser).getOrThrow()
 
@@ -77,10 +83,7 @@ class ExposedRatingRepositoryTest {
             module = ExposedModule(
                 stringFormat = YamlStringFormat(),
                 defaultConfig = {
-                    val configuration = folder
-                        .resolve("dbfile")
-                        .absolutePath
-                        .let(DatabaseConfiguration::SQLite)
+                    val configuration = folder.resolve("dbfile").absolutePath.let(DatabaseConfiguration::SQLite)
                     DbRatingConfiguration(databaseConfiguration = configuration)
                 },
                 dataFolder = folder
@@ -93,7 +96,7 @@ class ExposedRatingRepositoryTest {
         kotlinx.coroutines.runBlocking {
             val inserted = insertRandomUser()
 
-            val found = repository.findUser(inserted.uuid()).getOrThrow()
+            val found = repository.fetchUser(inserted.uuid()).getOrThrow()
 
             assertEquals(inserted, found)
         }
@@ -102,7 +105,7 @@ class ExposedRatingRepositoryTest {
     @Test
     fun GIVEN_unknown_player_WHEN_user_is_found_THEN_returns_null() {
         kotlinx.coroutines.runBlocking {
-            val found = repository.findUser(UUID.randomUUID()).getOrThrow()
+            val found = repository.fetchUser(UUID.randomUUID()).getOrThrow()
 
             assertNull(found)
         }
@@ -115,7 +118,7 @@ class ExposedRatingRepositoryTest {
 
             repository.updateUser(inserted.copy(minecraftName = "Renamed")).getOrThrow()
 
-            assertEquals("Renamed", repository.findUser(inserted.uuid()).getOrThrow()?.minecraftName)
+            assertEquals("Renamed", repository.fetchUser(inserted.uuid()).getOrThrow()?.minecraftName)
         }
     }
 
@@ -178,9 +181,7 @@ class ExposedRatingRepositoryTest {
                 .single { rating -> rating.rating == 1 }
             repository.deleteUserRating(firstRating).getOrThrow()
 
-            val remainingRatings = repository.fetchUserRatings(reported.uuid())
-                .getOrThrow()
-                .map(UserRating::rating)
+            val remainingRatings = repository.fetchUserRatings(reported.uuid()).getOrThrow().map(UserRating::rating)
             assertEquals(listOf(-1), remainingRatings)
         }
     }
@@ -260,10 +261,10 @@ class ExposedRatingRepositoryTest {
             val disconnectedRepository = ExposedRatingRepository(
                 databaseFlow = flow<Database> { awaitCancellation() },
                 clock = Clock.System,
-                isDebugProvider = { true }
+                configKrate = buildConfigKrate(debug = true)
             )
 
-            val result = disconnectedRepository.findUser(UUID.randomUUID())
+            val result = disconnectedRepository.fetchUser(UUID.randomUUID())
 
             assertIs<RatingStorageError.DatabaseUnavailable>(result.exceptionOrNull())
         }

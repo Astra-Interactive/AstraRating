@@ -47,12 +47,8 @@ class CommandExceptionHandlerTest {
         return dispatcher.execute(input, Any())
     }
 
-    private fun executeFailing(failure: Throwable) {
-        val command = with(multiplatformCommand) {
-            command("arating") {
-                runs(handler::onFailure) { _ -> throw failure }
-            }
-        }
+    private fun executeFailing(t: Throwable) {
+        val command = with(multiplatformCommand) { command("arating") { runs(handler::onFailure) { _ -> throw t } } }
         execute(command, "arating")
     }
 

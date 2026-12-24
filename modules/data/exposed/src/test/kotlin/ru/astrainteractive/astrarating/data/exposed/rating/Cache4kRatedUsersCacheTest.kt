@@ -27,10 +27,7 @@ internal class Cache4kRatedUsersCacheTest {
     private val changedTester = tester.copy(ratingTotal = 7, ratingCounts = 3L)
 
     private fun TestScope.createCache(): Cache4kRatedUsersCache {
-        return Cache4kRatedUsersCache(
-            ratingRepository = ratingRepository,
-            coroutineScope = backgroundScope
-        )
+        return Cache4kRatedUsersCache(ratingRepository = ratingRepository, coroutineScope = backgroundScope)
     }
 
     @Test

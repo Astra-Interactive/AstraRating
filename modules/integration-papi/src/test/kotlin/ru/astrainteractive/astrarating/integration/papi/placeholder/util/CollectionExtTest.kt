@@ -50,10 +50,7 @@ internal class CollectionExtTest {
 
     @Test
     fun GIVEN_colorings_only_for_positive_and_negative_WHEN_coloring_for_zero_is_chosen_THEN_none_is_returned() {
-        val colorings = listOf(
-            Coloring.Less(value = 0, color = "#FF0000"),
-            Coloring.More(value = 0, color = "#00FF00")
-        )
+        val colorings = listOf(Coloring.Less(value = 0, color = "#FF0000"), Coloring.More(value = 0, color = "#00FF00"))
 
         assertNull(colorings.findByRating(0))
     }

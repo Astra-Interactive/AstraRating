@@ -21,8 +21,8 @@ internal class LowerKillerRatingUseCase(
     private val config by configKrate
 
     private suspend fun upsertUser(newUser: NewUser): Result<User> {
-        val storedUser = ratingRepository.findUser(newUser.minecraftUUID)
-            .getOrElse { error -> return Result.failure(error) }
+        val storedUser = ratingRepository.fetchUser(newUser.minecraftUUID)
+            .getOrElse { t -> return Result.failure(t) }
             ?: return ratingRepository.insertUser(newUser)
         if (!isUserRenamed(storedUser, newUser)) return Result.success(storedUser)
         val renamedUser = storedUser.rename(newUser)
@@ -35,8 +35,7 @@ internal class LowerKillerRatingUseCase(
         val killedPlayerRating = ratingRepository.fetchUserTotalRating(killedPlayerUUID)
             .getOrElse { return LowerKillerRatingResult.StorageFailed }
         if (!killEvent.isKillPenalized(killedPlayerRating)) return LowerKillerRatingResult.KilledPlayerNotRated
-        val storedKiller = upsertUser(killer)
-            .getOrElse { return LowerKillerRatingResult.StorageFailed }
+        val storedKiller = upsertUser(killer).getOrElse { return LowerKillerRatingResult.StorageFailed }
         return ratingRepository.insertUserRating(
             reporter = null,
             reported = storedKiller,

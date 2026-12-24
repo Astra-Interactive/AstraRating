@@ -56,10 +56,7 @@ class ExposedModule(
             TransactionManager.manager.defaultIsolationLevel = Connection.TRANSACTION_SERIALIZABLE
             transaction(database) {
                 addLogger(Slf4jSqlDebugLogger)
-                SchemaUtils.create(
-                    UserTable,
-                    UserRatingTable
-                )
+                SchemaUtils.create(UserTable, UserRatingTable)
             }
         }
         .shareIn(

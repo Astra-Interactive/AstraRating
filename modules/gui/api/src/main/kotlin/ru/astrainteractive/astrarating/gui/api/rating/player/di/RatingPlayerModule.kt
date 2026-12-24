@@ -10,7 +10,7 @@ class RatingPlayerModule(
     private val ratingRepository: RatingRepository,
     private val dispatchers: KotlinDispatchers,
 ) {
-    fun createPlayerRatingsComponent(playerName: String, playerUUID: UUID): RatingPlayerComponent {
+    fun buildPlayerRatingsComponent(playerName: String, playerUUID: UUID): RatingPlayerComponent {
         return DefaultRatingPlayerComponent(
             playerName = playerName,
             playerUUID = playerUUID,

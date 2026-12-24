@@ -15,7 +15,8 @@ internal class CacheRefreshingRatingRepository(
     private suspend fun reloadRatingOf(user: User) {
         val uuid = runCatching { UUID.fromString(user.minecraftUUID) }
             .propagateCancellationException()
-            .getOrNull() ?: return
+            .getOrNull()
+            ?: return
         ratingCache.loadPlayerRating(uuid)
     }
 

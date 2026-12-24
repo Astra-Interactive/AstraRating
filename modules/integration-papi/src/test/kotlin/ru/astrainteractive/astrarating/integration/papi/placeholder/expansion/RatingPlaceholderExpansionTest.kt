@@ -25,10 +25,7 @@ internal class RatingPlaceholderExpansionTest {
         override fun clear() = Unit
     }
     private val papiConfig = PapiConfig(
-        colorings = listOf(
-            Coloring.Less(value = 0, color = "#FF0000"),
-            Coloring.More(value = 0, color = "#00FF00")
-        )
+        colorings = listOf(Coloring.Less(value = 0, color = "#FF0000"), Coloring.More(value = 0, color = "#00FF00"))
     )
     private val papiConfigKrate = DefaultMutableKrate(
         factory = { papiConfig },

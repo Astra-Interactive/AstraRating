@@ -51,9 +51,7 @@ internal fun SlotContext.playerRatingsSortSlot(
     .setItemStack(config.gui.buttons.sort.toItemStack())
     .setDisplayName(translation.sort.title.toComponent(locale))
     .apply {
-        listOf(
-            UsersRatingsSort.TotalRating(false),
-        ).forEach { entry ->
+        listOf(UsersRatingsSort.TotalRating(false)).forEach { entry ->
             val option = translation.sort.option(
                 sort = selectUsersRatingsSortText(entry, translation),
                 isSelected = sortType::class == entry::class,

@@ -16,10 +16,7 @@ internal class Cache4kRatingCacheTest {
     private val ratingRepository = FakeRatingRepository()
 
     private fun TestScope.createDao(): Cache4kRatingCache {
-        return Cache4kRatingCache(
-            ratingRepository = ratingRepository,
-            scope = backgroundScope
-        )
+        return Cache4kRatingCache(ratingRepository = ratingRepository, scope = backgroundScope)
     }
 
     @Test

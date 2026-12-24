@@ -23,10 +23,7 @@ class LowerKillerRatingUseCaseTest {
         factory = { killEventConfig(enabled = true, changeBy = -2) },
         loader = { null }
     ).asCachedMutableKrate()
-    private val useCase = LowerKillerRatingUseCase(
-        ratingRepository = repository,
-        configKrate = configKrate
-    )
+    private val useCase = LowerKillerRatingUseCase(ratingRepository = repository, configKrate = configKrate)
     private val killer = NewUser(
         minecraftUUID = UUID.fromString("f3d28cb0-7225-3cb1-baeb-2dadd2be89ae"),
         minecraftName = "Killer"
@@ -162,7 +159,7 @@ class LowerKillerRatingUseCaseTest {
 
             val reported = repository.insertedRatings.single().reported
             assertEquals(killer.minecraftName, reported.minecraftName)
-            assertEquals(reported, repository.findUser(killer.minecraftUUID).getOrThrow())
+            assertEquals(reported, repository.fetchUser(killer.minecraftUUID).getOrThrow())
         }
     }
 
@@ -188,7 +185,7 @@ class LowerKillerRatingUseCaseTest {
 
             val renamed = stored.copy(minecraftName = killer.minecraftName)
             assertEquals(renamed, repository.insertedRatings.single().reported)
-            assertEquals(renamed, repository.findUser(killer.minecraftUUID).getOrThrow())
+            assertEquals(renamed, repository.fetchUser(killer.minecraftUUID).getOrThrow())
         }
     }
 
