@@ -46,9 +46,6 @@ internal class DefaultRatingPlayersComponent(
     }
 
     companion object {
-        private val SORTS = listOf(
-            UsersRatingsSort.TotalRating(true),
-            UsersRatingsSort.TotalRating(false),
-        )
+        private val SORTS = listOf(UsersRatingsSort.TotalRating(true), UsersRatingsSort.TotalRating(false))
     }
 }

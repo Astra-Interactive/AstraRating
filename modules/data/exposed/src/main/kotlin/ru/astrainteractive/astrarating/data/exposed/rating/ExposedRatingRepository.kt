@@ -20,6 +20,7 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
+import ru.astrainteractive.astrarating.core.settings.model.AstraRatingConfig
 import ru.astrainteractive.astrarating.data.dao.rating.api.RatingRepository
 import ru.astrainteractive.astrarating.data.dao.rating.model.NewUser
 import ru.astrainteractive.astrarating.data.dao.rating.model.RatedUser
@@ -29,6 +30,8 @@ import ru.astrainteractive.astrarating.data.dao.rating.model.User
 import ru.astrainteractive.astrarating.data.dao.rating.model.UserRating
 import ru.astrainteractive.astrarating.data.exposed.table.UserRatingTable
 import ru.astrainteractive.astrarating.data.exposed.table.UserTable
+import ru.astrainteractive.klibs.kstorage.api.CachedKrate
+import ru.astrainteractive.klibs.kstorage.api.getValue
 import ru.astrainteractive.klibs.mikro.core.coroutines.propagateCancellationException
 import ru.astrainteractive.klibs.mikro.core.logging.JUtiltLogger
 import ru.astrainteractive.klibs.mikro.core.logging.Logger
@@ -43,11 +46,13 @@ import kotlin.time.Instant
 internal class ExposedRatingRepository(
     private val databaseFlow: Flow<Database>,
     private val clock: Clock,
-    private val isDebugProvider: () -> Boolean
+    configKrate: CachedKrate<AstraRatingConfig>
 ) : RatingRepository, Logger by JUtiltLogger("AstraRating-RatingDBApi") {
+    private val config by configKrate
+
     private fun <T> Result<T>.logFailure(): Result<T> {
-        if (!isDebugProvider.invoke()) return this
-        onFailure { throwable -> error(throwable) { throwable.message ?: throwable.localizedMessage } }
+        if (!config.debug) return this
+        onFailure { t -> error(t) { t.message ?: t.localizedMessage } }
         return this
     }
 
@@ -61,10 +66,7 @@ internal class ExposedRatingRepository(
             }
         }
             .propagateCancellationException()
-            .fold(
-                onSuccess = ::success,
-                onFailure = { error -> Result.failure<T>(RatingStorageError.QueryFailed(error)) }
-            )
+            .fold(onSuccess = ::success, onFailure = { t -> Result.failure<T>(RatingStorageError.QueryFailed(t)) })
             .logFailure()
     }
 
@@ -77,28 +79,7 @@ internal class ExposedRatingRepository(
         )
     }
 
-    private fun userRatingOf(row: ResultRow, reportedUser: User): UserRating {
-        return UserRating(
-            id = row[UserRatingTable.id].value,
-            reportedUser = reportedUser,
-            userCreatedReport = row[UserRatingTable.userCreatedReport]?.let { reporterId ->
-                User(
-                    id = reporterId.value,
-                    minecraftName = row[UserTable.minecraftName],
-                    minecraftUUID = row[UserTable.minecraftUUID],
-                    lastUpdated = Instant.fromEpochMilliseconds(row[UserTable.lastUpdated])
-                )
-            },
-            time = Instant.fromEpochMilliseconds(row[UserRatingTable.time]),
-            rating = row[UserRatingTable.rating],
-            ratingType = RatingType.entries
-                .getOrNull(row[UserRatingTable.ratingTypeIndex])
-                ?: RatingType.USER_RATING,
-            message = row[UserRatingTable.message]
-        )
-    }
-
-    override suspend fun findUser(playerUUID: UUID): Result<User?> {
+    override suspend fun fetchUser(playerUUID: UUID): Result<User?> {
         return query {
             UserTable.selectAll()
                 .where { UserTable.minecraftUUID.eq(playerUUID.toString()) }
@@ -164,7 +145,8 @@ internal class ExposedRatingRepository(
     }
 
     override suspend fun fetchUserRatings(playerUUID: UUID): Result<List<UserRating>> {
-        val reportedUser = findUser(playerUUID).getOrElse { error -> return Result.failure(error) }
+        val reportedUser = fetchUser(playerUUID)
+            .getOrElse { t -> return Result.failure(t) }
             ?: return Result.success(emptyList())
         return query {
             UserRatingTable
@@ -176,7 +158,26 @@ internal class ExposedRatingRepository(
                 )
                 .selectAll()
                 .where { UserRatingTable.reportedUser.eq(reportedUser.id) }
-                .map { row -> userRatingOf(row, reportedUser) }
+                .map { row ->
+                    UserRating(
+                        id = row[UserRatingTable.id].value,
+                        reportedUser = reportedUser,
+                        userCreatedReport = row[UserRatingTable.userCreatedReport]?.let { reporterId ->
+                            User(
+                                id = reporterId.value,
+                                minecraftName = row[UserTable.minecraftName],
+                                minecraftUUID = row[UserTable.minecraftUUID],
+                                lastUpdated = Instant.fromEpochMilliseconds(row[UserTable.lastUpdated])
+                            )
+                        },
+                        time = Instant.fromEpochMilliseconds(row[UserRatingTable.time]),
+                        rating = row[UserRatingTable.rating],
+                        ratingType = RatingType.entries
+                            .getOrNull(row[UserRatingTable.ratingTypeIndex])
+                            ?: RatingType.USER_RATING,
+                        message = row[UserRatingTable.message]
+                    )
+                }
         }
     }
 
@@ -237,22 +238,24 @@ internal class ExposedRatingRepository(
     }
 
     override suspend fun countPlayerTotalDayRated(playerUUID: UUID): Result<Long> {
-        val user = findUser(playerUUID).getOrElse { error -> return Result.failure(error) }
-            ?: return Result.success(0L)
+        val user = fetchUser(playerUUID).getOrElse { t -> return Result.failure(t) } ?: return Result.success(0L)
         return query {
             UserRatingTable.selectAll()
                 .where {
                     UserRatingTable.userCreatedReport.eq(user.id).and {
                         UserRatingTable.time.greater(clock.now().minus(1.days).toEpochMilliseconds())
                     }
-                }.count()
+                }
+                .count()
         }
     }
 
     override suspend fun countPlayerOnPlayerDayRated(playerUUID: UUID, ratedPlayerUUID: UUID): Result<Long> {
-        val playerCreatedReport = findUser(playerUUID).getOrElse { error -> return Result.failure(error) }
+        val playerCreatedReport = fetchUser(playerUUID)
+            .getOrElse { t -> return Result.failure(t) }
             ?: return Result.success(0L)
-        val ratedPlayer = findUser(ratedPlayerUUID).getOrElse { error -> return Result.failure(error) }
+        val ratedPlayer = fetchUser(ratedPlayerUUID)
+            .getOrElse { t -> return Result.failure(t) }
             ?: return Result.success(0L)
         return query {
             UserRatingTable.selectAll()
@@ -260,7 +263,8 @@ internal class ExposedRatingRepository(
                     UserRatingTable.userCreatedReport
                         .eq(playerCreatedReport.id)
                         .and { UserRatingTable.reportedUser.eq(ratedPlayer.id) }
-                }.count()
+                }
+                .count()
         }
     }
 

@@ -37,10 +37,7 @@ internal class DefaultRatingPlayerComponent(
         launch(dispatchers.IO) {
             val newSort = SORTS.nextAfter(model.value.sort, backwards = isRightClick)
             model.update { currentModel ->
-                currentModel.copy(
-                    sort = newSort,
-                    allRatings = currentModel.allRatings.sortedBy(newSort)
-                )
+                currentModel.copy(sort = newSort, allRatings = currentModel.allRatings.sortedBy(newSort))
             }
         }
     }
@@ -49,7 +46,7 @@ internal class DefaultRatingPlayerComponent(
         launch(dispatchers.IO) {
             model.update { currentModel -> currentModel.copy(isLoading = true) }
             val userRatings = ratingRepository.fetchUserRatings(model.value.playerUUID)
-                .onFailure { throwable -> error(throwable) { "#reload ratings of ${model.value.playerName} failed" } }
+                .onFailure { t -> error(t) { "#reload ratings of ${model.value.playerName} failed" } }
                 .getOrDefault(emptyList())
             model.update { currentModel -> currentModel.copy(allRatings = userRatings) }
             onSortClicked()
@@ -61,7 +58,7 @@ internal class DefaultRatingPlayerComponent(
         launch(dispatchers.IO) {
             model.update { currentModel -> currentModel.copy(isLoading = true) }
             ratingRepository.deleteUserRating(item)
-                .onFailure { throwable -> error(throwable) { "#onDeleteClicked rating ${item.id} failed" } }
+                .onFailure { t -> error(t) { "#onDeleteClicked rating ${item.id} failed" } }
             model.update { currentModel -> currentModel.copy(isLoading = false) }
             reload()
         }

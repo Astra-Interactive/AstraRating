@@ -30,8 +30,8 @@ class AddRatingUseCase(
     }
 
     private suspend fun upsertUser(newUser: NewUser): Result<User> {
-        val storedUser = ratingRepository.findUser(newUser.minecraftUUID)
-            .getOrElse { error -> return Result.failure(error) }
+        val storedUser = ratingRepository.fetchUser(newUser.minecraftUUID)
+            .getOrElse { t -> return Result.failure(t) }
             ?: return ratingRepository.insertUser(newUser)
         if (!isUserRenamed(storedUser, newUser)) return Result.success(storedUser)
         val renamedUser = storedUser.rename(newUser)
@@ -45,20 +45,15 @@ class AddRatingUseCase(
         rating: Int,
         type: RatingType
     ): AddRatingResult {
-        val reported = upsertUser(ratedPlayer.toNewUser())
-            .getOrElse { return AddRatingResult.StorageFailed }
-        val reporter = upsertUser(creator.toNewUser())
-            .getOrElse { return AddRatingResult.StorageFailed }
+        val reported = upsertUser(ratedPlayer.toNewUser()).getOrElse { return AddRatingResult.StorageFailed }
+        val reporter = upsertUser(creator.toNewUser()).getOrElse { return AddRatingResult.StorageFailed }
         return ratingRepository.insertUserRating(
             reporter = reporter,
             reported = reported,
             message = message,
             type = type,
             ratingValue = rating
-        ).fold(
-            onSuccess = { _ -> AddRatingResult.Success },
-            onFailure = { _ -> AddRatingResult.StorageFailed }
-        )
+        ).fold(onSuccess = { _ -> AddRatingResult.Success }, onFailure = { _ -> AddRatingResult.StorageFailed })
     }
 
     suspend operator fun invoke(

@@ -9,8 +9,5 @@ class RatingChangeModule(
     ratingRepository: RatingRepository,
     astraRatingConfigKrate: CachedKrate<AstraRatingConfig>,
 ) {
-    val addRatingUseCase = AddRatingUseCase(
-        ratingRepository = ratingRepository,
-        configKrate = astraRatingConfigKrate
-    )
+    val addRatingUseCase = AddRatingUseCase(ratingRepository = ratingRepository, configKrate = astraRatingConfigKrate)
 }

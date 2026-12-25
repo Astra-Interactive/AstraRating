@@ -30,8 +30,11 @@ data class AstraRatingConfig(
     val trimMessageAfter: Int = 10,
     @SerialName("cut_words")
     val cutWords: Boolean = false,
+    @SerialName("gui")
     val gui: Gui = Gui(),
+    @SerialName("events")
     val events: Events = Events(),
+    @SerialName("debug")
     val debug: Boolean = false
 ) {
 
@@ -44,6 +47,7 @@ data class AstraRatingConfig(
         data class Event(
             @SerialName("change_by")
             val changeBy: Int = -1,
+            @SerialName("enabled")
             val enabled: Boolean = false
         )
     }
@@ -56,18 +60,25 @@ data class AstraRatingConfig(
         val showLastConnection: Boolean = true,
         @SerialName("show_delete_report")
         val showDeleteReport: Boolean = true,
+        @SerialName("format")
         val format: String = "yyyy-MM-dd",
+        @SerialName("buttons")
         val buttons: Buttons = Buttons()
     ) {
         @Serializable
         data class Buttons(
+            @SerialName("back")
             val back: Button = Button("PAPER"),
+            @SerialName("prev")
             val prev: Button = Button("PAPER"),
+            @SerialName("next")
             val next: Button = Button("PAPER"),
+            @SerialName("sort")
             val sort: Button = Button("SUNFLOWER")
         ) {
             @Serializable
             data class Button(
+                @SerialName("material")
                 val material: String,
                 @SerialName("custom_model_data")
                 val customModelData: Int = 0

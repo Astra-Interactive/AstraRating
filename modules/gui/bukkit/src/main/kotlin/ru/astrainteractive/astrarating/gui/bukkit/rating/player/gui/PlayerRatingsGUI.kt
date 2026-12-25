@@ -68,9 +68,7 @@ internal class PlayerRatingsGUI(
     override val childComponents: List<CoroutineScope>
         get() = listOf(ratingPlayerComponent)
 
-    override val menuScope = CoroutineFeature
-        .Default(dispatchers.Main)
-        .withTimings()
+    override val menuScope = CoroutineFeature.Default(dispatchers.Main).withTimings()
 
     private val translation by translationKrate
 
@@ -97,9 +95,7 @@ internal class PlayerRatingsGUI(
 
     override val inventorySize: InventorySize = InventorySize.XL
 
-    private val paginator = DefaultPaginator(
-        maxItemsPerPage = inventoryMap.count(RatingSlotKey.RATING_ITEM)
-    )
+    private val paginator = DefaultPaginator(maxItemsPerPage = inventoryMap.count(RatingSlotKey.RATING_ITEM))
 
     private val backPageButton: InventorySlot
         get() = slotContext.backPageSlot(

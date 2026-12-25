@@ -51,7 +51,7 @@ internal class RootModule(plugin: LifecyclePlugin) {
             databaseFlow = exposedModule.databaseFlow,
             coroutineScope = coreModule.ioScope,
             platformServer = platformServer,
-            isDebugProvider = { coreModule.configKrate.cachedValue.debug }
+            configKrate = coreModule.configKrate
         )
     }
 
@@ -78,10 +78,7 @@ internal class RootModule(plugin: LifecyclePlugin) {
     }
 
     private val ratingPlayersModule: RatingPlayersModule by lazy {
-        RatingPlayersModule(
-            ratedUsersCache = ratingStorageModule.ratedUsersCache,
-            dispatchers = coreModule.dispatchers
-        )
+        RatingPlayersModule(ratedUsersCache = ratingStorageModule.ratedUsersCache, dispatchers = coreModule.dispatchers)
     }
 
     private val guiModule: GuiModule by lazy {

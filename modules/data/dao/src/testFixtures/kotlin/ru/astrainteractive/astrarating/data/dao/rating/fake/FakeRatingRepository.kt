@@ -59,7 +59,7 @@ class FakeRatingRepository : RatingRepository {
         usersByPlayer[UUID.fromString(user.minecraftUUID)] = user
     }
 
-    override suspend fun findUser(playerUUID: UUID): Result<User?> {
+    override suspend fun fetchUser(playerUUID: UUID): Result<User?> {
         return whenAvailable(Call.FIND_USER) {
             usersByPlayer[playerUUID]
         }

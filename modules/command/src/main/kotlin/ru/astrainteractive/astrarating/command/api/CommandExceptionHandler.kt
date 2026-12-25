@@ -10,7 +10,6 @@ import ru.astrainteractive.astralibs.command.api.exception.NoPermissionException
 import ru.astrainteractive.astralibs.command.api.exception.NoPlayerException
 import ru.astrainteractive.astralibs.command.api.exception.NoPotionEffectTypeException
 import ru.astrainteractive.astralibs.command.api.exception.NotPlayerExecutorException
-import ru.astrainteractive.astralibs.localization.component.LocalizableComponent
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingTranslation
 import ru.astrainteractive.klibs.kstorage.api.CachedKrate
 import ru.astrainteractive.klibs.kstorage.api.getValue
@@ -23,9 +22,17 @@ internal class CommandExceptionHandler(
 ) : Logger by JUtiltLogger("AstraRating-CommandExceptionHandler") {
     private val translation by translationKrate
 
-    private fun messageOf(throwable: Throwable, commandName: String): LocalizableComponent {
-        return when (throwable) {
-            is LocalizableComponentCommandException -> throwable.localizableComponent
+    fun onFailure(ctx: CommandContext<Any>, t: Throwable) {
+        val commandName = ctx.input.substringBefore(' ')
+        val sender = runCatching { with(multiplatformCommand) { ctx.getSender() } }
+            .getOrElse { senderError ->
+                error(t) {
+                    "#onFailure /$commandName failed and its sender could not be resolved: ${senderError.message}"
+                }
+                return
+            }
+        val message = when (t) {
+            is LocalizableComponentCommandException -> t.localizableComponent
             is NoPermissionException -> translation.commandError.noPermission
             is NotPlayerExecutorException -> translation.commandError.playersOnly
             is NoPlayerException -> translation.commandError.playerNotFound
@@ -34,21 +41,10 @@ internal class CommandExceptionHandler(
             is NoPotionEffectTypeException -> translation.commandError.invalidArgument
             is CommandException -> translation.commandError.wrongUsage
             else -> {
-                error(throwable) { "#messageOf /$commandName failed with an unexpected exception" }
+                error(t) { "#onFailure /$commandName failed with an unexpected exception" }
                 translation.commandError.unknownError
             }
         }
-    }
-
-    fun onFailure(ctx: CommandContext<Any>, throwable: Throwable) {
-        val commandName = ctx.input.substringBefore(' ')
-        val sender = runCatching { with(multiplatformCommand) { ctx.getSender() } }
-            .getOrElse { senderError ->
-                error(throwable) {
-                    "#onFailure /$commandName failed and its sender could not be resolved: ${senderError.message}"
-                }
-                return
-            }
-        sender.sendMessage(messageOf(throwable, commandName))
+        sender.sendMessage(message)
     }
 }

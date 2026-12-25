@@ -24,24 +24,17 @@ internal class KillEventListener(
 ) : EventListener {
     private val translation by translationKrate
 
-    private fun killReason(killedPlayerName: String): String {
-        val component = translation.playerKill.reason(killedPlayerName).toComponent(Locale.ROOT)
-        return PlainTextComponentSerializer.plainText().serialize(component)
-    }
-
     @EventHandler
     fun onPlayerKilledPlayer(event: PlayerDeathEvent) {
         val killedPlayer = event.entity
         val killerPlayer = killedPlayer.killer ?: return
 
         scope.launch(dispatchers.IO) {
+            val reasonComponent = translation.playerKill.reason(killedPlayer.name).toComponent(Locale.ROOT)
             val result = lowerKillerRatingUseCase.invoke(
-                killer = NewUser(
-                    minecraftUUID = killerPlayer.uniqueId,
-                    minecraftName = killerPlayer.name
-                ),
+                killer = NewUser(minecraftUUID = killerPlayer.uniqueId, minecraftName = killerPlayer.name),
                 killedPlayerUUID = killedPlayer.uniqueId,
-                reason = killReason(killedPlayer.name)
+                reason = PlainTextComponentSerializer.plainText().serialize(reasonComponent)
             )
             if (result == LowerKillerRatingResult.Lowered) {
                 killerPlayer.asKAudience().sendMessage(translation.playerKill.ratingLowered(killedPlayer.name))

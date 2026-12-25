@@ -8,7 +8,7 @@ import ru.astrainteractive.astrarating.data.dao.rating.model.UserRating
 import java.util.UUID
 
 interface RatingRepository {
-    suspend fun findUser(playerUUID: UUID): Result<User?>
+    suspend fun fetchUser(playerUUID: UUID): Result<User?>
 
     suspend fun updateUser(user: User): Result<Unit>
 

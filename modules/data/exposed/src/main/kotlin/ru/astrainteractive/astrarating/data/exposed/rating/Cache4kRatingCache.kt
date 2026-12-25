@@ -3,6 +3,7 @@ package ru.astrainteractive.astrarating.data.exposed.rating
 import kotlinx.coroutines.CoroutineScope
 import ru.astrainteractive.astrarating.data.dao.rating.api.RatingCache
 import ru.astrainteractive.astrarating.data.dao.rating.api.RatingRepository
+import ru.astrainteractive.astrarating.data.exposed.rating.api.RefreshingCacheSource
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
@@ -14,7 +15,7 @@ internal class Cache4kRatingCache(
         maximumSize = 1_000L,
         updateAfterAccess = 10.seconds,
         coroutineScope = scope,
-        update = { uuid -> ratingRepository.fetchUserTotalRating(uuid).getOrNull() }
+        source = RefreshingCacheSource { uuid -> ratingRepository.fetchUserTotalRating(uuid).getOrNull() }
     )
 
     override fun resolvePlayerRating(uuid: UUID): Int {

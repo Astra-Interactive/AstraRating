@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import ru.astrainteractive.astrarating.data.dao.rating.api.RatedUsersCache
 import ru.astrainteractive.astrarating.data.dao.rating.api.RatingRepository
 import ru.astrainteractive.astrarating.data.dao.rating.model.RatedUser
+import ru.astrainteractive.astrarating.data.exposed.rating.api.RefreshingCacheSource
 import kotlin.time.Duration.Companion.seconds
 
 internal class Cache4kRatedUsersCache(
@@ -15,7 +16,7 @@ internal class Cache4kRatedUsersCache(
         updateAfterAccess = 10.seconds,
         maximumSize = 1L,
         coroutineScope = coroutineScope,
-        update = { _ -> ratingRepository.fetchUsersTotalRating().getOrNull() }
+        source = RefreshingCacheSource { _ -> ratingRepository.fetchUsersTotalRating().getOrNull() }
     )
 
     override suspend fun fetchUsersTotalRating(): List<RatedUser> {

@@ -2,7 +2,6 @@ package ru.astrainteractive.astrarating.command.rating.command
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import ru.astrainteractive.astralibs.localization.component.LocalizableComponent
 import ru.astrainteractive.astrarating.command.rating.model.RatingCommand
 import ru.astrainteractive.astrarating.command.rating.util.toRatingPlayer
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingTranslation
@@ -23,41 +22,34 @@ internal class RatingCommandExecutor(
 ) {
     private val translation by translationKrate
 
-    private fun messageOf(result: AddRatingResult, input: RatingCommand.ChangeRating): LocalizableComponent {
-        val ratedPlayerName = input.ratedPlayer.name ?: "-"
-        return when (result) {
-            AddRatingResult.AlreadyMaxDayVotes -> translation.ratingChange.dailyLimit
-            AddRatingResult.AlreadyMaxVotesOnPlayer -> translation.ratingChange.playerLimit
-            AddRatingResult.MessageNotCorrect -> translation.ratingChange.wrongMessageLength
-            AddRatingResult.NoPermission -> translation.commandError.noPermission
-            AddRatingResult.PlayerNotExists -> translation.commandError.playerNotFound
-            AddRatingResult.SamePlayer -> translation.ratingChange.cannotRateSelf
-            AddRatingResult.StorageFailed -> translation.commandError.unknownError
-            AddRatingResult.Success -> if (input.value > 0) {
-                translation.ratingChange.liked(ratedPlayerName)
-            } else {
-                translation.ratingChange.disliked(ratedPlayerName)
-            }
-        }
-    }
-
-    private fun changeRating(input: RatingCommand.ChangeRating) {
-        coroutineScope.launch(dispatchers.IO) {
-            val result = addRatingUseCase.invoke(
-                creator = input.executor.toRatingPlayer(),
-                ratedPlayer = input.ratedPlayer.toRatingPlayer(),
-                message = input.message,
-                rating = input.value,
-                type = RatingType.USER_RATING
-            )
-            input.executor.sendMessage(messageOf(result, input))
-        }
-    }
-
     fun execute(input: RatingCommand) {
         when (input) {
             is RatingCommand.ChangeRating -> {
-                changeRating(input)
+                coroutineScope.launch(dispatchers.IO) {
+                    val result = addRatingUseCase.invoke(
+                        creator = input.executor.toRatingPlayer(),
+                        ratedPlayer = input.ratedPlayer.toRatingPlayer(),
+                        message = input.message,
+                        rating = input.value,
+                        type = RatingType.USER_RATING
+                    )
+                    val ratedPlayerName = input.ratedPlayer.name ?: "-"
+                    val message = when (result) {
+                        AddRatingResult.AlreadyMaxDayVotes -> translation.ratingChange.dailyLimit
+                        AddRatingResult.AlreadyMaxVotesOnPlayer -> translation.ratingChange.playerLimit
+                        AddRatingResult.MessageNotCorrect -> translation.ratingChange.wrongMessageLength
+                        AddRatingResult.NoPermission -> translation.commandError.noPermission
+                        AddRatingResult.PlayerNotExists -> translation.commandError.playerNotFound
+                        AddRatingResult.SamePlayer -> translation.ratingChange.cannotRateSelf
+                        AddRatingResult.StorageFailed -> translation.commandError.unknownError
+                        AddRatingResult.Success -> if (input.value > 0) {
+                            translation.ratingChange.liked(ratedPlayerName)
+                        } else {
+                            translation.ratingChange.disliked(ratedPlayerName)
+                        }
+                    }
+                    input.executor.sendMessage(message)
+                }
             }
 
             is RatingCommand.OpenRatingsGui -> {

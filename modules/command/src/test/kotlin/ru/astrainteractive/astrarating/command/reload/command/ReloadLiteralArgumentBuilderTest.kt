@@ -25,10 +25,7 @@ class ReloadLiteralArgumentBuilderTest {
     private fun executeReload(grantedPermissions: Set<Permission>): List<LocalizableComponent> {
         val sender = RecordingConsoleKCommandSender(grantedPermissions = grantedPermissions)
         val multiplatformCommand = MultiplatformCommand(FakeMultiplatformCommands(sender))
-        val translationKrate = DefaultMutableKrate(
-            factory = { translation },
-            loader = { null }
-        ).asCachedMutableKrate()
+        val translationKrate = DefaultMutableKrate(factory = { translation }, loader = { null }).asCachedMutableKrate()
         val command = ReloadLiteralArgumentBuilder(
             lifecyclePlugin = plugin,
             multiplatformCommand = multiplatformCommand,
@@ -37,7 +34,7 @@ class ReloadLiteralArgumentBuilderTest {
                 translationKrate = translationKrate
             ),
             translationKrate = translationKrate
-        ).create()
+        ).build()
         val dispatcher = CommandDispatcher<Any>()
         dispatcher.register(command)
         dispatcher.execute("aratingreload", Any())

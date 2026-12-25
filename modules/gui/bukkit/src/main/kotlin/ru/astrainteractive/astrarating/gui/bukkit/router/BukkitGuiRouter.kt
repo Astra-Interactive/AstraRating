@@ -29,7 +29,7 @@ internal class BukkitGuiRouter(
             val inventory = when (route) {
                 is GuiRouter.Route.AllRatings -> RatingsGUI(
                     player = player,
-                    ratingPlayersComponent = ratingPlayersModule.createAllRatingsComponent(),
+                    ratingPlayersComponent = ratingPlayersModule.buildAllRatingsComponent(),
                     router = this@BukkitGuiRouter,
                     configKrate = coreModule.configKrate,
                     translationKrate = coreModule.translationKrate,
@@ -39,7 +39,7 @@ internal class BukkitGuiRouter(
                 is GuiRouter.Route.PlayerRating -> PlayerRatingsGUI(
                     selectedPlayerName = route.selectedPlayerName,
                     player = player,
-                    ratingPlayerComponent = ratingPlayerModule.createPlayerRatingsComponent(
+                    ratingPlayerComponent = ratingPlayerModule.buildPlayerRatingsComponent(
                         playerName = route.selectedPlayerName,
                         playerUUID = route.selectedPlayerUUID
                     ),

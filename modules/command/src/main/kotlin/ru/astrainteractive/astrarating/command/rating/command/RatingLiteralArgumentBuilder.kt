@@ -32,12 +32,7 @@ internal class RatingLiteralArgumentBuilder(
     private fun CommandContext<Any>.requireOnlinePlayer(
         arg: MultiplatformCommand.BrigadierArgument<String>
     ): OnlineKPlayer {
-        val player = with(multiplatformCommand) {
-            requireArgument(
-                arg,
-                OnlineKPlayerArgumentConverter(platformServer)
-            )
-        }
+        val player = with(multiplatformCommand) { requireArgument(arg, OnlineKPlayerArgumentConverter(platformServer)) }
         if (!player.hasPlayedBefore()) throw NoPlayerException(player.name)
         return player
     }
@@ -71,28 +66,19 @@ internal class RatingLiteralArgumentBuilder(
     private fun openRatingGui(
         ctx: CommandContext<Any>,
     ) {
-        val playerCommandExecutor = with(multiplatformCommand) {
-            ctx.requirePlayer()
-        }
+        val playerCommandExecutor = with(multiplatformCommand) { ctx.requirePlayer() }
         val result = RatingCommand.OpenRatingsGui(playerCommandExecutor)
         ratingCommandExecutor.execute(result)
     }
 
     private fun CommandContext<Any>.requireOfflinePlayer(arg: MultiplatformCommand.BrigadierArgument<String>): KPlayer {
-        val player = with(multiplatformCommand) {
-            requireArgument(
-                arg,
-                KPlayerArgumentConverter(platformServer)
-            )
-        }
+        val player = with(multiplatformCommand) { requireArgument(arg, KPlayerArgumentConverter(platformServer)) }
         if (!player.hasPlayedBefore()) throw NoPlayerException(player.name ?: "${player.uuid}")
         return player
     }
 
-    private fun CommandContext<Any>.parseRatingValue(arg: MultiplatformCommand.BrigadierArgument<String>): Int {
-        val str = with(multiplatformCommand) {
-            requireArgument(arg, StringArgumentConverter)
-        }
+    private fun CommandContext<Any>.requireRatingValue(arg: MultiplatformCommand.BrigadierArgument<String>): Int {
+        val str = with(multiplatformCommand) { requireArgument(arg, StringArgumentConverter) }
         return when (str) {
             "like", "+" -> 1
             "dislike", "-" -> -1
@@ -132,7 +118,7 @@ internal class RatingLiteralArgumentBuilder(
 
                             runs(commandExceptionHandler::onFailure) { ctx ->
                                 val executor = ctx.requirePlayer()
-                                val value = ctx.parseRatingValue(ratingTypeArg)
+                                val value = ctx.requireRatingValue(ratingTypeArg)
                                 val ratedPlayer = ctx.requireOfflinePlayer(playerArg)
 
                                 ratingCommandExecutor.execute(
@@ -151,7 +137,7 @@ internal class RatingLiteralArgumentBuilder(
         }
     }
 
-    fun create(): LiteralArgumentBuilder<Any> {
+    fun build(): LiteralArgumentBuilder<Any> {
         return with(multiplatformCommand) {
             command("arating") {
                 playerCommand()
