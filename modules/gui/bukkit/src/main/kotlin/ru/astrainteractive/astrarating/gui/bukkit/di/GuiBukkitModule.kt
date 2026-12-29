@@ -5,6 +5,7 @@ import ru.astrainteractive.astrarating.gui.api.di.GuiModule
 import ru.astrainteractive.astrarating.gui.api.rating.player.di.RatingPlayerModule
 import ru.astrainteractive.astrarating.gui.api.rating.ranking.di.RatingPlayersModule
 import ru.astrainteractive.astrarating.gui.api.router.api.GuiRouter
+import ru.astrainteractive.astrarating.gui.bukkit.item.di.BukkitItemModule
 import ru.astrainteractive.astrarating.gui.bukkit.router.BukkitGuiRouter
 
 class GuiBukkitModule(
@@ -12,9 +13,12 @@ class GuiBukkitModule(
     ratingPlayerModule: RatingPlayerModule,
     ratingPlayersModule: RatingPlayersModule
 ) : GuiModule {
+    private val itemModule = BukkitItemModule()
+
     override val router: GuiRouter = BukkitGuiRouter(
         coreModule = coreModule,
         ratingPlayerModule = ratingPlayerModule,
-        ratingPlayersModule = ratingPlayersModule
+        ratingPlayersModule = ratingPlayersModule,
+        buttonItemResolver = itemModule.buttonItemResolver
     )
 }

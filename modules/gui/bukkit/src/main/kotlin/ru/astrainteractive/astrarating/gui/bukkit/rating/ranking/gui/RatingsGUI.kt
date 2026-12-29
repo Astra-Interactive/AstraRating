@@ -35,6 +35,7 @@ import ru.astrainteractive.astrarating.core.settings.model.AstraRatingTranslatio
 import ru.astrainteractive.astrarating.gui.api.rating.ranking.component.RatingPlayersComponent
 import ru.astrainteractive.astrarating.gui.api.router.api.GuiRouter
 import ru.astrainteractive.astrarating.gui.bukkit.context.SlotContext
+import ru.astrainteractive.astrarating.gui.bukkit.item.api.ButtonItemResolver
 import ru.astrainteractive.astrarating.gui.bukkit.model.RatingSlotKey
 import ru.astrainteractive.astrarating.gui.bukkit.slot.GuiLoadingIndicator
 import ru.astrainteractive.astrarating.gui.bukkit.slot.backPageSlot
@@ -56,6 +57,7 @@ internal class RatingsGUI(
     private val dispatchers: KotlinDispatchers,
     translationKrate: CachedKrate<AstraRatingTranslation>,
     configKrate: CachedKrate<AstraRatingConfig>,
+    buttonItemResolver: ButtonItemResolver,
     private val ratingPlayersComponent: RatingPlayersComponent,
     private val router: GuiRouter
 ) : InventoryMenu() {
@@ -76,6 +78,7 @@ internal class RatingsGUI(
     private val slotContext = SlotContext(
         translationKrate = translationKrate,
         configKrate = configKrate,
+        buttonItemResolver = buttonItemResolver,
         menu = this,
         locale = locale
     )

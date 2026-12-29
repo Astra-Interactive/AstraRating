@@ -68,21 +68,32 @@ data class AstraRatingConfig(
         @Serializable
         data class Buttons(
             @SerialName("back")
-            val back: Button = Button("PAPER"),
+            val back: Button = Button.Vanilla("PAPER"),
             @SerialName("prev")
-            val prev: Button = Button("PAPER"),
+            val prev: Button = Button.Vanilla("PAPER"),
             @SerialName("next")
-            val next: Button = Button("PAPER"),
+            val next: Button = Button.Vanilla("PAPER"),
             @SerialName("sort")
-            val sort: Button = Button("SUNFLOWER")
+            val sort: Button = Button.Vanilla("SUNFLOWER")
         ) {
             @Serializable
-            data class Button(
+            sealed interface Button {
+                @Serializable
                 @SerialName("material")
-                val material: String,
-                @SerialName("custom_model_data")
-                val customModelData: Int = 0
-            )
+                data class Vanilla(
+                    @SerialName("material")
+                    val material: String,
+                    @SerialName("custom_model_data")
+                    val customModelData: Int = 0
+                ) : Button
+
+                @Serializable
+                @SerialName("items_adder")
+                data class ItemsAdder(
+                    @SerialName("namespace_id")
+                    val namespaceId: ItemsAdderId
+                ) : Button
+            }
         }
     }
 }
