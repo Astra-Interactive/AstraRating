@@ -14,7 +14,6 @@ import ru.astrainteractive.astrarating.gui.api.rating.ranking.model.UsersRatings
 import ru.astrainteractive.astrarating.gui.bukkit.context.SlotContext
 import ru.astrainteractive.astrarating.gui.bukkit.util.selectUserRatingsSortText
 import ru.astrainteractive.astrarating.gui.bukkit.util.selectUsersRatingsSortText
-import ru.astrainteractive.astrarating.gui.bukkit.util.toItemStack
 
 internal fun SlotContext.ratingsSortSlot(
     index: Int,
@@ -23,7 +22,7 @@ internal fun SlotContext.ratingsSortSlot(
 ): InventorySlot =
     InventorySlot.Builder()
         .setIndex(index = index)
-        .setItemStack(config.gui.buttons.sort.toItemStack())
+        .setItemStack(buttonItemResolver.resolve(config.gui.buttons.sort))
         .setDisplayName(translation.sort.title.toComponent(locale))
         .apply {
             listOf(
@@ -48,7 +47,7 @@ internal fun SlotContext.playerRatingsSortSlot(
     click: Click
 ) = InventorySlot.Builder()
     .setIndex(index = index)
-    .setItemStack(config.gui.buttons.sort.toItemStack())
+    .setItemStack(buttonItemResolver.resolve(config.gui.buttons.sort))
     .setDisplayName(translation.sort.title.toComponent(locale))
     .apply {
         listOf(UsersRatingsSort.TotalRating(false)).forEach { entry ->

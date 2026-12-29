@@ -6,6 +6,7 @@ plugins {
 }
 
 dependencies {
+    compileOnly(libs.minecraft.itemsadder)
     compileOnly(libs.minecraft.paper.api)
 
     implementation(libs.klibs.kstorage)
