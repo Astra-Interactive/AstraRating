@@ -84,35 +84,37 @@ internal class ExposedRatingRepository(
         )
     }
 
-    private fun insertUserRow(minecraftUUID: String, minecraftName: String, lastUpdated: Instant): Long {
-        return UserTable.insertAndGetId { statement ->
-            statement[UserTable.lastUpdated] = lastUpdated.toEpochMilliseconds()
-            statement[UserTable.minecraftUUID] = minecraftUUID
-            statement[UserTable.minecraftName] = minecraftName
-        }.value
+    private fun findUser(minecraftUUID: String): User? {
+        return UserTable.selectAll()
+            .where { UserTable.minecraftUUID.eq(minecraftUUID) }
+            .limit(1)
+            .map(::userOf)
+            .firstOrNull()
+    }
+
+    private fun resolveUser(minecraftUUID: String, minecraftName: String, lastUpdated: Instant): User {
+        return findUser(minecraftUUID) ?: User(
+            id = UserTable.insertAndGetId { statement ->
+                statement[UserTable.lastUpdated] = lastUpdated.toEpochMilliseconds()
+                statement[UserTable.minecraftUUID] = minecraftUUID
+                statement[UserTable.minecraftName] = minecraftName
+            }.value,
+            minecraftUUID = minecraftUUID,
+            minecraftName = minecraftName,
+            lastUpdated = lastUpdated
+        )
     }
 
     private fun resolveUserId(user: User): Long {
-        return UserTable.select(UserTable.id)
-            .where { UserTable.minecraftUUID.eq(user.minecraftUUID) }
-            .firstOrNull()
-            ?.get(UserTable.id)
-            ?.value
-            ?: insertUserRow(
-                minecraftUUID = user.minecraftUUID,
-                minecraftName = user.minecraftName,
-                lastUpdated = user.lastUpdated
-            )
+        return resolveUser(
+            minecraftUUID = user.minecraftUUID,
+            minecraftName = user.minecraftName,
+            lastUpdated = user.lastUpdated
+        ).id
     }
 
     override suspend fun fetchUser(playerUUID: UUID): Result<User?> {
-        return query {
-            UserTable.selectAll()
-                .where { UserTable.minecraftUUID.eq(playerUUID.toString()) }
-                .limit(1)
-                .map(::userOf)
-                .firstOrNull()
-        }
+        return query { findUser(playerUUID.toString()) }
     }
 
     override suspend fun updateUser(user: User): Result<Unit> {
@@ -130,14 +132,7 @@ internal class ExposedRatingRepository(
     override suspend fun insertUser(user: NewUser): Result<User> {
         val lastUpdated = Instant.fromEpochMilliseconds(clock.now().toEpochMilliseconds())
         return query {
-            insertUserRow(
-                minecraftUUID = user.minecraftUUID.toString(),
-                minecraftName = user.minecraftName,
-                lastUpdated = lastUpdated
-            )
-        }.map { id ->
-            User(
-                id = id,
+            resolveUser(
                 minecraftUUID = user.minecraftUUID.toString(),
                 minecraftName = user.minecraftName,
                 lastUpdated = lastUpdated
@@ -175,10 +170,8 @@ internal class ExposedRatingRepository(
     }
 
     override suspend fun fetchUserRatings(playerUUID: UUID): Result<List<UserRating>> {
-        val reportedUser = fetchUser(playerUUID)
-            .getOrElse { t -> return Result.failure(t) }
-            ?: return Result.success(emptyList())
         return query {
+            val reportedUser = findUser(playerUUID.toString()) ?: return@query emptyList()
             UserRatingTable
                 .join(
                     otherTable = UserTable,
@@ -268,8 +261,8 @@ internal class ExposedRatingRepository(
     }
 
     override suspend fun countPlayerTotalDayRated(playerUUID: UUID): Result<Long> {
-        val user = fetchUser(playerUUID).getOrElse { t -> return Result.failure(t) } ?: return Result.success(0L)
         return query {
+            val user = findUser(playerUUID.toString()) ?: return@query 0L
             UserRatingTable.selectAll()
                 .where {
                     UserRatingTable.userCreatedReport.eq(user.id).and {
@@ -281,13 +274,9 @@ internal class ExposedRatingRepository(
     }
 
     override suspend fun countPlayerOnPlayerDayRated(playerUUID: UUID, ratedPlayerUUID: UUID): Result<Long> {
-        val playerCreatedReport = fetchUser(playerUUID)
-            .getOrElse { t -> return Result.failure(t) }
-            ?: return Result.success(0L)
-        val ratedPlayer = fetchUser(ratedPlayerUUID)
-            .getOrElse { t -> return Result.failure(t) }
-            ?: return Result.success(0L)
         return query {
+            val playerCreatedReport = findUser(playerUUID.toString()) ?: return@query 0L
+            val ratedPlayer = findUser(ratedPlayerUUID.toString()) ?: return@query 0L
             UserRatingTable.selectAll()
                 .where {
                     UserRatingTable.userCreatedReport

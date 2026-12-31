@@ -18,6 +18,7 @@ import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import ru.astrainteractive.astralibs.coroutines.withTimings
 import ru.astrainteractive.astralibs.lifecycle.Lifecycle
+import ru.astrainteractive.astralibs.util.parse
 import ru.astrainteractive.astralibs.util.parseOrWriteIntoDefault
 import ru.astrainteractive.astrarating.data.exposed.model.DbRatingConfiguration
 import ru.astrainteractive.astrarating.data.exposed.table.UserRatingTable
@@ -40,11 +41,13 @@ class ExposedModule(
 ) : Logger by JUtiltLogger("AstraRating-ExposedModule") {
     private val coroutineScope = CoroutineFeature.IO.withTimings()
 
+    private val configFile = dataFolder.resolve("database.yml")
+
     private val dbConfigurationConfig = DefaultMutableKrate(
         factory = defaultConfig,
         loader = {
             stringFormat.parseOrWriteIntoDefault(
-                file = dataFolder.resolve("database.yml"),
+                file = configFile,
                 default = defaultConfig::create,
                 logger = this
             )
@@ -79,7 +82,9 @@ class ExposedModule(
     val lifecycle: Lifecycle by lazy {
         Lifecycle.Lambda(
             onReload = {
-                dbConfigurationConfig.getValue()
+                stringFormat.parse<DbRatingConfiguration>(configFile)
+                    .onSuccess { dbConfig -> dbConfigurationConfig.save(dbConfig) }
+                    .onFailure { t -> error(t) { "#onReload could not read ${configFile.name}, settings are kept" } }
             },
             onDisable = {
                 coroutineScope.cancel()
