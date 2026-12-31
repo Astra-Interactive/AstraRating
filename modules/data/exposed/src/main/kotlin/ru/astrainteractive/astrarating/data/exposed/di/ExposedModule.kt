@@ -1,5 +1,6 @@
 package ru.astrainteractive.astrarating.data.exposed.di
 
+import com.charleskorn.kaml.YamlException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +30,7 @@ import ru.astrainteractive.klibs.kstorage.api.value.ValueFactory
 import ru.astrainteractive.klibs.mikro.core.coroutines.CoroutineFeature
 import ru.astrainteractive.klibs.mikro.core.logging.JUtiltLogger
 import ru.astrainteractive.klibs.mikro.core.logging.Logger
+import ru.astrainteractive.klibs.mikro.core.util.tryCast
 import ru.astrainteractive.klibs.mikro.exposed.util.connectAsFlow
 import java.io.File
 import java.sql.Connection
@@ -84,7 +86,10 @@ class ExposedModule(
             onReload = {
                 stringFormat.parse<DbRatingConfiguration>(configFile)
                     .onSuccess { dbConfig -> dbConfigurationConfig.save(dbConfig) }
-                    .onFailure { t -> error(t) { "#onReload could not read ${configFile.name}, settings are kept" } }
+                    .onFailure { t ->
+                        val place = t.tryCast<YamlException>()?.run { " at line $line, column $column" }.orEmpty()
+                        error { "Could not read ${configFile.name}, settings are kept: ${t::class.simpleName}$place" }
+                    }
             },
             onDisable = {
                 coroutineScope.cancel()
