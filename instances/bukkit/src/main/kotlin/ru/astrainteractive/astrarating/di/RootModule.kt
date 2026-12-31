@@ -49,6 +49,7 @@ internal class RootModule(plugin: LifecyclePlugin) {
     private val ratingStorageModule: RatingStorageModule by lazy {
         RatingStorageModule(
             databaseFlow = exposedModule.databaseFlow,
+            databaseMutex = exposedModule.databaseMutex,
             coroutineScope = coreModule.ioScope,
             platformServer = platformServer,
             configKrate = coreModule.configKrate

@@ -5,6 +5,7 @@ package ru.astrainteractive.astrarating.data.exposed.rating
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -40,6 +41,7 @@ class ExposedRatingRepositoryTest {
     private val repository: ExposedRatingRepository
         get() = ExposedRatingRepository(
             databaseFlow = requireModule.databaseFlow,
+            databaseMutex = requireModule.databaseMutex,
             clock = Clock.System,
             configKrate = buildConfigKrate(debug = false)
         )
@@ -260,6 +262,7 @@ class ExposedRatingRepositoryTest {
         kotlinx.coroutines.runBlocking {
             val disconnectedRepository = ExposedRatingRepository(
                 databaseFlow = flow<Database> { awaitCancellation() },
+                databaseMutex = Mutex(),
                 clock = Clock.System,
                 configKrate = buildConfigKrate(debug = true)
             )

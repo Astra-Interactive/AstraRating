@@ -1,13 +1,16 @@
 package ru.astrainteractive.astrarating.data.exposed.di
 
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.StringFormat
+import org.jetbrains.exposed.v1.core.DatabaseConfig
 import org.jetbrains.exposed.v1.core.Slf4jSqlDebugLogger
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
@@ -28,6 +31,7 @@ import ru.astrainteractive.klibs.mikro.core.logging.Logger
 import ru.astrainteractive.klibs.mikro.exposed.util.connectAsFlow
 import java.io.File
 import java.sql.Connection
+import kotlin.time.Duration.Companion.seconds
 
 class ExposedModule(
     stringFormat: StringFormat,
@@ -47,17 +51,23 @@ class ExposedModule(
         }
     ).asStateFlowMutableKrate()
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val databaseMutex = Mutex()
+
     val databaseFlow: Flow<Database> = dbConfigurationConfig
         .cachedStateFlow
-        .distinctUntilChangedBy(DbRatingConfiguration::databaseConfiguration)
-        .flatMapLatest { dbConfig -> dbConfig.databaseConfiguration.connectAsFlow() }
+        .map { dbConfig -> dbConfig.databaseConfiguration }
+        .connectAsFlow(mutex = databaseMutex, databaseConfig = DatabaseConfig { defaultMaxAttempts = 1 })
         .onEach { database ->
-            TransactionManager.manager.defaultIsolationLevel = Connection.TRANSACTION_SERIALIZABLE
+            TransactionManager.managerFor(database).defaultIsolationLevel = Connection.TRANSACTION_SERIALIZABLE
             transaction(database) {
                 addLogger(Slf4jSqlDebugLogger)
                 SchemaUtils.create(UserTable, UserRatingTable)
             }
+        }
+        .retryWhen { t, _ ->
+            error(t) { "#databaseFlow could not open the database, next attempt in 5 seconds" }
+            delay(5.seconds)
+            true
         }
         .shareIn(
             scope = coroutineScope,
@@ -68,6 +78,9 @@ class ExposedModule(
     @Suppress("TrivialLambdaReference")
     val lifecycle: Lifecycle by lazy {
         Lifecycle.Lambda(
+            onReload = {
+                dbConfigurationConfig.getValue()
+            },
             onDisable = {
                 coroutineScope.cancel()
             }

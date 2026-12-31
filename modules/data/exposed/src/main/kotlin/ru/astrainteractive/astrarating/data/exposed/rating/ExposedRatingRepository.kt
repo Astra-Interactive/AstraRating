@@ -2,6 +2,8 @@ package ru.astrainteractive.astrarating.data.exposed.rating
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -45,6 +47,7 @@ import kotlin.time.Instant
 @Suppress("TooManyFunctions")
 internal class ExposedRatingRepository(
     private val databaseFlow: Flow<Database>,
+    private val databaseMutex: Mutex,
     private val clock: Clock,
     configKrate: CachedKrate<AstraRatingConfig>
 ) : RatingRepository, Logger by JUtiltLogger("AstraRating-RatingDBApi") {
@@ -57,12 +60,14 @@ internal class ExposedRatingRepository(
     }
 
     private suspend fun <T> query(statement: JdbcTransaction.() -> T): Result<T> {
-        val database = withTimeoutOrNull(MAX_TIMEOUT) { databaseFlow.first() }
+        withTimeoutOrNull(MAX_TIMEOUT) { databaseFlow.first() }
             ?: return Result.failure<T>(RatingStorageError.DatabaseUnavailable()).logFailure()
         return runCatching {
-            transaction(database) {
-                maxAttempts = 1
-                statement.invoke(this)
+            databaseMutex.withLock {
+                transaction(databaseFlow.first()) {
+                    maxAttempts = 1
+                    statement.invoke(this)
+                }
             }
         }
             .propagateCancellationException()
@@ -77,6 +82,27 @@ internal class ExposedRatingRepository(
             minecraftName = row[UserTable.minecraftName],
             lastUpdated = Instant.fromEpochMilliseconds(row[UserTable.lastUpdated])
         )
+    }
+
+    private fun insertUserRow(minecraftUUID: String, minecraftName: String, lastUpdated: Instant): Long {
+        return UserTable.insertAndGetId { statement ->
+            statement[UserTable.lastUpdated] = lastUpdated.toEpochMilliseconds()
+            statement[UserTable.minecraftUUID] = minecraftUUID
+            statement[UserTable.minecraftName] = minecraftName
+        }.value
+    }
+
+    private fun resolveUserId(user: User): Long {
+        return UserTable.select(UserTable.id)
+            .where { UserTable.minecraftUUID.eq(user.minecraftUUID) }
+            .firstOrNull()
+            ?.get(UserTable.id)
+            ?.value
+            ?: insertUserRow(
+                minecraftUUID = user.minecraftUUID,
+                minecraftName = user.minecraftName,
+                lastUpdated = user.lastUpdated
+            )
     }
 
     override suspend fun fetchUser(playerUUID: UUID): Result<User?> {
@@ -104,11 +130,11 @@ internal class ExposedRatingRepository(
     override suspend fun insertUser(user: NewUser): Result<User> {
         val lastUpdated = Instant.fromEpochMilliseconds(clock.now().toEpochMilliseconds())
         return query {
-            UserTable.insertAndGetId { statement ->
-                statement[UserTable.lastUpdated] = lastUpdated.toEpochMilliseconds()
-                statement[UserTable.minecraftUUID] = user.minecraftUUID.toString()
-                statement[UserTable.minecraftName] = user.minecraftName
-            }.value
+            insertUserRow(
+                minecraftUUID = user.minecraftUUID.toString(),
+                minecraftName = user.minecraftName,
+                lastUpdated = lastUpdated
+            )
         }.map { id ->
             User(
                 id = id,
@@ -127,9 +153,11 @@ internal class ExposedRatingRepository(
         ratingValue: Int
     ): Result<Long> {
         return query {
+            val reporterId = reporter?.let(::resolveUserId)
+            val reportedId = resolveUserId(reported)
             UserRatingTable.insertAndGetId { statement ->
-                statement[UserRatingTable.userCreatedReport] = reporter?.id
-                statement[UserRatingTable.reportedUser] = reported.id
+                statement[UserRatingTable.userCreatedReport] = reporterId
+                statement[UserRatingTable.reportedUser] = reportedId
                 statement[UserRatingTable.rating] = ratingValue
                 statement[UserRatingTable.message] = message
                 statement[UserRatingTable.time] = clock.now().toEpochMilliseconds()
@@ -140,7 +168,9 @@ internal class ExposedRatingRepository(
 
     override suspend fun deleteUserRating(rating: UserRating): Result<Unit> {
         return query {
-            UserRatingTable.deleteWhere { UserRatingTable.id.eq(rating.id) }
+            UserRatingTable.deleteWhere {
+                UserRatingTable.id.eq(rating.id).and { UserRatingTable.time.eq(rating.time.toEpochMilliseconds()) }
+            }
         }.map { _ -> }
     }
 
