@@ -2,6 +2,9 @@ package ru.astrainteractive.astrarating.data.exposed.rating.di
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.sync.Mutex
 import org.jetbrains.exposed.v1.jdbc.Database
 import ru.astrainteractive.astralibs.lifecycle.Lifecycle
 import ru.astrainteractive.astralibs.server.bridge.PlatformServer
@@ -19,6 +22,7 @@ import kotlin.time.Clock
 
 class RatingStorageModule(
     databaseFlow: Flow<Database>,
+    databaseMutex: Mutex,
     coroutineScope: CoroutineScope,
     platformServer: PlatformServer,
     configKrate: CachedKrate<AstraRatingConfig>
@@ -27,6 +31,7 @@ class RatingStorageModule(
     private val exposedRatingRepository: RatingRepository by lazy {
         ExposedRatingRepository(
             databaseFlow = databaseFlow,
+            databaseMutex = databaseMutex,
             clock = Clock.System,
             configKrate = configKrate
         )
@@ -55,7 +60,13 @@ class RatingStorageModule(
     @Suppress("TrivialLambdaReference")
     val lifecycle: Lifecycle = Lifecycle.Lambda(
         onEnable = {
-            ratingCacheWarmUp.onEnable()
+            databaseFlow
+                .onEach { _ ->
+                    ratingCache.clear()
+                    ratedUsersCache.clear()
+                    ratingCacheWarmUp.onEnable()
+                }
+                .launchIn(coroutineScope)
         },
         onDisable = {
             ratingCache.clear()
