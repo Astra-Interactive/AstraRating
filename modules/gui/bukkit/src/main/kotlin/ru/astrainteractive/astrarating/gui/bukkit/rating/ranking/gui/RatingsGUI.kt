@@ -4,6 +4,7 @@ package ru.astrainteractive.astrarating.gui.bukkit.rating.ranking.gui
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -11,9 +12,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -42,7 +43,6 @@ import ru.astrainteractive.astralibs.server.util.asOnlineMinecraftPlayer
 import ru.astrainteractive.astralibs.skin.api.SkinSource
 import ru.astrainteractive.astralibs.skin.model.PlayerSkin
 import ru.astrainteractive.astralibs.skin.model.SkinOwner
-import ru.astrainteractive.astralibs.skin.util.associateBySkin
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingConfig
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingTranslation
 import ru.astrainteractive.astrarating.gui.api.rating.ranking.component.RatingPlayersComponent
@@ -59,11 +59,13 @@ import ru.astrainteractive.astrarating.gui.bukkit.slot.ratingsSlot
 import ru.astrainteractive.astrarating.gui.bukkit.util.normalName
 import ru.astrainteractive.astrarating.gui.bukkit.util.offlinePlayer
 import ru.astrainteractive.astrarating.gui.bukkit.util.ratingInventoryLayout
+import ru.astrainteractive.astrarating.gui.bukkit.util.skinsFlow
 import ru.astrainteractive.astrarating.gui.bukkit.util.toSkinOwner
 import ru.astrainteractive.klibs.kstorage.api.CachedKrate
 import ru.astrainteractive.klibs.mikro.core.coroutines.CoroutineFeature
 import ru.astrainteractive.klibs.mikro.core.dispatchers.KotlinDispatchers
 import java.util.UUID
+import kotlin.time.Duration.Companion.milliseconds
 
 @Suppress("LongParameterList")
 internal class RatingsGUI(
@@ -148,7 +150,8 @@ internal class RatingsGUI(
     private val skins: StateFlow<Map<SkinOwner, PlayerSkin>> by lazy {
         visibleSkinOwners
             .distinctUntilChanged()
-            .mapLatest { owners -> skinSource.associateBySkin(owners) }
+            .flatMapLatest { owners -> skinSource.skinsFlow(owners) }
+            .filter { loaded -> loaded.isNotEmpty() }
             .flowOn(dispatchers.IO)
             .stateIn(
                 scope = menuScope,
@@ -223,7 +226,10 @@ internal class RatingsGUI(
 
         skins
             .filter { loaded -> loaded.isNotEmpty() && !ratingPlayersComponent.model.value.isLoading }
-            .onEach { render() }
+            .onEach {
+                render()
+                delay(250.milliseconds)
+            }
             .launchIn(menuScope)
     }
 }
