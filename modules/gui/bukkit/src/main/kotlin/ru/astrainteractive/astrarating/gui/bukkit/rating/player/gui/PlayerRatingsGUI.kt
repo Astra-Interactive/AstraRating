@@ -157,16 +157,16 @@ internal class PlayerRatingsGUI(
             .asKPermissible()
             .hasPermission(AstraRatingPermission.DeleteReport)
 
-    private val visibleSkinOwners: Flow<List<SkinOwner>>
-        get() = combine(
-            ratingPlayerComponent.model,
-            paginator.paginatorContextStateFlow
-        ) { model, paginatorContext ->
+    private val visibleSkinOwners: Flow<List<SkinOwner>> = combine(
+        ratingPlayerComponent.model,
+        paginator.paginatorContextStateFlow,
+        transform = { model, paginatorContext ->
             model.userRatings
                 .drop(paginatorContext.indexOfSlot(0))
                 .take(paginatorContext.maxItemsPerPage)
                 .mapNotNull { userRating -> userRating.userCreatedReport?.toSkinOwner() }
         }
+    )
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val skins: SharedFlow<Map<SkinOwner, PlayerSkin>> by lazy {
@@ -183,9 +183,6 @@ internal class PlayerRatingsGUI(
             )
     }
 
-    private val loadedSkins: Map<SkinOwner, PlayerSkin>
-        get() = skins.replayCache.firstOrNull().orEmpty()
-
     private val itemSlots: List<InventorySlot>
         get() {
             val ratings = ratingPlayerComponent.model.value.userRatings
@@ -200,7 +197,9 @@ internal class PlayerRatingsGUI(
                     message = userAndRating.message,
                     ratedPlayer = userAndRating.reportedUser.offlinePlayer,
                     canDelete = canDelete,
-                    skin = userAndRating.userCreatedReport?.let { user -> loadedSkins[user.toSkinOwner()] },
+                    skin = userAndRating.userCreatedReport?.let { user ->
+                        skins.replayCache.firstOrNull()?.get(user.toSkinOwner())
+                    },
                     click = Click { clickEvent ->
                         if (!canDelete) return@Click
                         if (clickEvent.click != ClickType.LEFT) return@Click

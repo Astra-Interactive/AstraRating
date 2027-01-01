@@ -136,16 +136,16 @@ internal class RatingsGUI(
             click = { ratingPlayersComponent.onSortClicked() }
         )
 
-    private val visibleSkinOwners: Flow<List<SkinOwner>>
-        get() = combine(
-            ratingPlayersComponent.model,
-            paginator.paginatorContextStateFlow
-        ) { model, paginatorContext ->
+    private val visibleSkinOwners: Flow<List<SkinOwner>> = combine(
+        ratingPlayersComponent.model,
+        paginator.paginatorContextStateFlow,
+        transform = { model, paginatorContext ->
             model.userRatings
                 .drop(paginatorContext.indexOfSlot(0))
                 .take(paginatorContext.maxItemsPerPage)
                 .map { userRating -> userRating.user.toSkinOwner() }
         }
+    )
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val skins: SharedFlow<Map<SkinOwner, PlayerSkin>> by lazy {
@@ -162,9 +162,6 @@ internal class RatingsGUI(
             )
     }
 
-    private val loadedSkins: Map<SkinOwner, PlayerSkin>
-        get() = skins.replayCache.firstOrNull().orEmpty()
-
     private val itemSlots: List<InventorySlot>
         get() {
             val model = ratingPlayersComponent.model.value
@@ -177,7 +174,7 @@ internal class RatingsGUI(
                     ratingTotal = userAndRating.ratingTotal,
                     ratingCounts = userAndRating.ratingCounts,
                     playerName = userAndRating.user.normalName,
-                    skin = loadedSkins[userAndRating.user.toSkinOwner()],
+                    skin = skins.replayCache.firstOrNull()?.get(userAndRating.user.toSkinOwner()),
                     click = Click {
                         val route = GuiRouter.Route.PlayerRating(
                             inventoryOwner = playerHolder.player.asOnlineMinecraftPlayer(),
