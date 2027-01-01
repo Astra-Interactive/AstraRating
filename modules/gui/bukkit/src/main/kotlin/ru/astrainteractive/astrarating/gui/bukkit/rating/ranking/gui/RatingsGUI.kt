@@ -4,6 +4,7 @@ package ru.astrainteractive.astrarating.gui.bukkit.rating.ranking.gui
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -30,6 +31,8 @@ import ru.astrainteractive.astralibs.menu.paginator.model.isFirstPage
 import ru.astrainteractive.astralibs.menu.paginator.model.isLastPage
 import ru.astrainteractive.astralibs.menu.slot.InventorySlot
 import ru.astrainteractive.astralibs.server.util.asOnlineMinecraftPlayer
+import ru.astrainteractive.astralibs.skin.component.HeadSkinsComponent
+import ru.astrainteractive.astralibs.skin.model.HeadOwner
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingConfig
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingTranslation
 import ru.astrainteractive.astrarating.gui.api.rating.ranking.component.RatingPlayersComponent
@@ -43,6 +46,7 @@ import ru.astrainteractive.astrarating.gui.bukkit.slot.nextPageSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.playerRatingsSortSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.prevPageSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.ratingsSlot
+import ru.astrainteractive.astrarating.gui.bukkit.util.headOwner
 import ru.astrainteractive.astrarating.gui.bukkit.util.normalName
 import ru.astrainteractive.astrarating.gui.bukkit.util.offlinePlayer
 import ru.astrainteractive.astrarating.gui.bukkit.util.ratingInventoryLayout
@@ -59,11 +63,12 @@ internal class RatingsGUI(
     configKrate: CachedKrate<AstraRatingConfig>,
     buttonItemResolver: ButtonItemResolver,
     private val ratingPlayersComponent: RatingPlayersComponent,
-    private val router: GuiRouter
+    private val router: GuiRouter,
+    private val headSkinsComponent: HeadSkinsComponent
 ) : InventoryMenu() {
 
     override val childComponents: List<CoroutineScope>
-        get() = listOf(ratingPlayersComponent)
+        get() = listOf(ratingPlayersComponent, headSkinsComponent)
 
     override val menuScope = CoroutineFeature.Default(dispatchers.Main).withTimings()
 
@@ -118,6 +123,12 @@ internal class RatingsGUI(
             click = { ratingPlayersComponent.onSortClicked() }
         )
 
+    private val visibleHeadOwners: List<HeadOwner>
+        get() = ratingPlayersComponent.model.value.userRatings
+            .drop(paginator.context.indexOfSlot(0))
+            .take(paginator.context.maxItemsPerPage)
+            .map { userRating -> userRating.user.headOwner }
+
     private val itemSlots: List<InventorySlot>
         get() {
             val model = ratingPlayersComponent.model.value
@@ -130,6 +141,7 @@ internal class RatingsGUI(
                     ratingTotal = userAndRating.ratingTotal,
                     ratingCounts = userAndRating.ratingCounts,
                     playerName = userAndRating.user.normalName,
+                    skin = headSkinsComponent.skins.value[UUID.fromString(userAndRating.user.minecraftUUID)],
                     click = Click {
                         val route = GuiRouter.Route.PlayerRating(
                             inventoryOwner = playerHolder.player.asOnlineMinecraftPlayer(),
@@ -158,6 +170,7 @@ internal class RatingsGUI(
         setManageButtons()
         setInventorySlot(sortButton)
         setInventorySlot(itemSlots)
+        headSkinsComponent.onHeadsShown(visibleHeadOwners)
     }
 
     override fun onInventoryOpenEvent(e: InventoryOpenEvent) {
@@ -179,6 +192,11 @@ internal class RatingsGUI(
         paginator.paginatorContextStateFlow
             .drop(1)
             .onEach { withContext(dispatchers.Main) { render() } }
+            .launchIn(menuScope)
+
+        headSkinsComponent.skinArrivals
+            .filter { !ratingPlayersComponent.model.value.isLoading }
+            .onEach { render() }
             .launchIn(menuScope)
     }
 }

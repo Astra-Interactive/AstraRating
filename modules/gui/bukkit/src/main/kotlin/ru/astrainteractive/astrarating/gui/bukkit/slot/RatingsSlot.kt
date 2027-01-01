@@ -9,6 +9,7 @@ import ru.astrainteractive.astralibs.menu.slot.editMeta
 import ru.astrainteractive.astralibs.menu.slot.setIndex
 import ru.astrainteractive.astralibs.menu.slot.setItemStack
 import ru.astrainteractive.astralibs.menu.slot.setOnClickListener
+import ru.astrainteractive.astralibs.skin.model.PlayerSkin
 import ru.astrainteractive.astrarating.gui.bukkit.context.SlotContext
 import ru.astrainteractive.astrarating.gui.bukkit.util.toHeadItemStack
 
@@ -19,10 +20,11 @@ internal fun SlotContext.ratingsSlot(
     player: OfflinePlayer,
     ratingTotal: Int,
     ratingCounts: Long,
-    playerName: String
+    playerName: String,
+    skin: PlayerSkin?
 ): InventorySlot = InventorySlot.Builder()
     .setIndex(index)
-    .setItemStack(player.toHeadItemStack())
+    .setItemStack(player.toHeadItemStack(skin))
     .editMeta {
         displayName(translation.menu.playerName(playerName).toComponent(locale))
         buildList {

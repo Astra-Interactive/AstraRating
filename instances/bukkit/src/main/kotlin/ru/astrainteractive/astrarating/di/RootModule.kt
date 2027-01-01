@@ -10,6 +10,7 @@ import ru.astrainteractive.astralibs.lifecycle.Lifecycle
 import ru.astrainteractive.astralibs.lifecycle.LifecyclePlugin
 import ru.astrainteractive.astralibs.server.bridge.BukkitPlatformServer
 import ru.astrainteractive.astralibs.server.bridge.PlatformServer
+import ru.astrainteractive.astralibs.skin.di.SkinModule
 import ru.astrainteractive.astrarating.command.di.CommandsModule
 import ru.astrainteractive.astrarating.core.di.BukkitModule
 import ru.astrainteractive.astrarating.core.di.CoreModule
@@ -82,11 +83,16 @@ internal class RootModule(plugin: LifecyclePlugin) {
         RatingPlayersModule(ratedUsersCache = ratingStorageModule.ratedUsersCache, dispatchers = coreModule.dispatchers)
     }
 
+    private val skinModule: SkinModule by lazy {
+        SkinModule(coreModule.dispatchers)
+    }
+
     private val guiModule: GuiModule by lazy {
         GuiBukkitModule(
             coreModule = coreModule,
             ratingPlayerModule = ratingPlayerModule,
-            ratingPlayersModule = ratingPlayersModule
+            ratingPlayersModule = ratingPlayersModule,
+            skinSource = skinModule.skinSource
         )
     }
 
