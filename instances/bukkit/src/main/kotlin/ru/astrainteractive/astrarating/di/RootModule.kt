@@ -86,7 +86,7 @@ internal class RootModule(plugin: LifecyclePlugin) {
     }
 
     private val skinSource: SkinSource by lazy {
-        AutoSkinSource(coreModule.dispatchers.IO.limitedParallelism(8)).toCached()
+        AutoSkinSource().toCached(coreModule.dispatchers.IO.limitedParallelism(4))
     }
 
     private val guiModule: GuiModule by lazy {
