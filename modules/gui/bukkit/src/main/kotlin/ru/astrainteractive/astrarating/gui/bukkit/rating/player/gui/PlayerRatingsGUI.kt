@@ -3,11 +3,17 @@
 package ru.astrainteractive.astrarating.gui.bukkit.rating.player.gui
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
 import org.bukkit.entity.Player
@@ -34,8 +40,9 @@ import ru.astrainteractive.astralibs.menu.paginator.model.isLastPage
 import ru.astrainteractive.astralibs.menu.slot.InventorySlot
 import ru.astrainteractive.astralibs.server.permission.asKPermissible
 import ru.astrainteractive.astralibs.server.util.asOnlineMinecraftPlayer
-import ru.astrainteractive.astralibs.skin.component.HeadSkinsComponent
-import ru.astrainteractive.astralibs.skin.model.HeadOwner
+import ru.astrainteractive.astralibs.skin.api.SkinSource
+import ru.astrainteractive.astralibs.skin.model.PlayerSkin
+import ru.astrainteractive.astralibs.skin.model.SkinOwner
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingConfig
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingPermission
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingTranslation
@@ -51,15 +58,17 @@ import ru.astrainteractive.astrarating.gui.bukkit.slot.nextPageSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.playerRatingsSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.prevPageSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.ratingsSortSlot
-import ru.astrainteractive.astrarating.gui.bukkit.util.headOwner
+import ru.astrainteractive.astrarating.gui.bukkit.usecase.LoadSkinsUseCase
 import ru.astrainteractive.astrarating.gui.bukkit.util.normalName
 import ru.astrainteractive.astrarating.gui.bukkit.util.offlinePlayer
 import ru.astrainteractive.astrarating.gui.bukkit.util.ratingInventoryLayout
+import ru.astrainteractive.astrarating.gui.bukkit.util.skinOwner
 import ru.astrainteractive.klibs.kstorage.api.CachedKrate
 import ru.astrainteractive.klibs.kstorage.api.getValue
 import ru.astrainteractive.klibs.mikro.core.coroutines.CoroutineFeature
 import ru.astrainteractive.klibs.mikro.core.dispatchers.KotlinDispatchers
 import java.util.UUID
+import kotlin.time.Duration.Companion.milliseconds
 
 @Suppress("LongParameterList")
 internal class PlayerRatingsGUI(
@@ -71,10 +80,10 @@ internal class PlayerRatingsGUI(
     configKrate: CachedKrate<AstraRatingConfig>,
     buttonItemResolver: ButtonItemResolver,
     private val dispatchers: KotlinDispatchers,
-    private val headSkinsComponent: HeadSkinsComponent
+    skinSource: SkinSource
 ) : InventoryMenu() {
     override val childComponents: List<CoroutineScope>
-        get() = listOf(ratingPlayerComponent, headSkinsComponent)
+        get() = listOf(ratingPlayerComponent)
 
     override val menuScope = CoroutineFeature.Default(dispatchers.Main).withTimings()
 
@@ -145,11 +154,28 @@ internal class PlayerRatingsGUI(
             .asKPermissible()
             .hasPermission(AstraRatingPermission.DeleteReport)
 
-    private val visibleHeadOwners: List<HeadOwner>
-        get() = ratingPlayerComponent.model.value.userRatings
-            .drop(paginator.context.indexOfSlot(0))
-            .take(paginator.context.maxItemsPerPage)
-            .mapNotNull { userRating -> userRating.userCreatedReport?.headOwner }
+    private val loadSkinsUseCase = LoadSkinsUseCase(skinSource)
+
+    private val visibleSkinOwners: Flow<List<SkinOwner>>
+        get() = combine(
+            ratingPlayerComponent.model,
+            paginator.paginatorContextStateFlow
+        ) { model, paginatorContext ->
+            model.userRatings
+                .drop(paginatorContext.indexOfSlot(0))
+                .take(paginatorContext.maxItemsPerPage)
+                .mapNotNull { userRating -> userRating.userCreatedReport?.skinOwner }
+        }
+
+    private val skins: StateFlow<Map<UUID, PlayerSkin>> by lazy {
+        loadSkinsUseCase.invoke(visibleSkinOwners)
+            .flowOn(dispatchers.IO)
+            .stateIn(
+                scope = menuScope,
+                started = SharingStarted.Eagerly,
+                initialValue = emptyMap()
+            )
+    }
 
     private val itemSlots: List<InventorySlot>
         get() {
@@ -166,7 +192,7 @@ internal class PlayerRatingsGUI(
                     ratedPlayer = userAndRating.reportedUser.offlinePlayer,
                     canDelete = canDelete,
                     skin = userAndRating.userCreatedReport
-                        ?.let { user -> headSkinsComponent.skins.value[UUID.fromString(user.minecraftUUID)] },
+                        ?.let { user -> skins.value[UUID.fromString(user.minecraftUUID)] },
                     click = Click { clickEvent ->
                         if (!canDelete) return@Click
                         if (clickEvent.click != ClickType.LEFT) return@Click
@@ -196,7 +222,6 @@ internal class PlayerRatingsGUI(
         setInventorySlot(sortButton)
         killEventSlot?.let { slot -> setInventorySlot(slot) }
         setInventorySlot(itemSlots)
-        headSkinsComponent.onHeadsShown(visibleHeadOwners)
     }
 
     override fun onInventoryOpenEvent(e: InventoryOpenEvent) {
@@ -220,9 +245,16 @@ internal class PlayerRatingsGUI(
             .onEach { withContext(dispatchers.Main) { render() } }
             .launchIn(menuScope)
 
-        headSkinsComponent.skinArrivals
-            .filter { !ratingPlayerComponent.model.value.isLoading }
-            .onEach { render() }
+        skins
+            .filter { loaded -> loaded.isNotEmpty() && !ratingPlayerComponent.model.value.isLoading }
+            .onEach {
+                render()
+                delay(SKINS_RENDER_INTERVAL)
+            }
             .launchIn(menuScope)
+    }
+
+    companion object {
+        private val SKINS_RENDER_INTERVAL = 250.milliseconds
     }
 }

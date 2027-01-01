@@ -2,7 +2,7 @@ package ru.astrainteractive.astrarating.gui.bukkit.util
 
 import org.bukkit.Bukkit
 import org.bukkit.OfflinePlayer
-import ru.astrainteractive.astralibs.skin.model.HeadOwner
+import ru.astrainteractive.astralibs.skin.model.SkinOwner
 import ru.astrainteractive.astrarating.data.dao.rating.model.User
 import java.util.UUID
 
@@ -14,5 +14,5 @@ internal val User.normalName: String
         ?: Bukkit.getOfflinePlayer(minecraftName).name
         ?: minecraftName
 
-internal val User.headOwner: HeadOwner
-    get() = HeadOwner(uuid = UUID.fromString(minecraftUUID), name = minecraftName)
+internal val User.skinOwner: SkinOwner
+    get() = SkinOwner(uuid = UUID.fromString(minecraftUUID), name = minecraftName)

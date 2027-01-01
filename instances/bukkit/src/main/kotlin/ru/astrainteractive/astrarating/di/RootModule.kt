@@ -10,7 +10,9 @@ import ru.astrainteractive.astralibs.lifecycle.Lifecycle
 import ru.astrainteractive.astralibs.lifecycle.LifecyclePlugin
 import ru.astrainteractive.astralibs.server.bridge.BukkitPlatformServer
 import ru.astrainteractive.astralibs.server.bridge.PlatformServer
-import ru.astrainteractive.astralibs.skin.di.SkinModule
+import ru.astrainteractive.astralibs.skin.api.SkinSource
+import ru.astrainteractive.astralibs.skin.decorator.toCached
+import ru.astrainteractive.astralibs.skin.skinsrestorer.AutoSkinSource
 import ru.astrainteractive.astrarating.command.di.CommandsModule
 import ru.astrainteractive.astrarating.core.di.BukkitModule
 import ru.astrainteractive.astrarating.core.di.CoreModule
@@ -83,8 +85,8 @@ internal class RootModule(plugin: LifecyclePlugin) {
         RatingPlayersModule(ratedUsersCache = ratingStorageModule.ratedUsersCache, dispatchers = coreModule.dispatchers)
     }
 
-    private val skinModule: SkinModule by lazy {
-        SkinModule(coreModule.dispatchers)
+    private val skinSource: SkinSource by lazy {
+        AutoSkinSource(coreModule.dispatchers.IO.limitedParallelism(8)).toCached()
     }
 
     private val guiModule: GuiModule by lazy {
@@ -92,7 +94,7 @@ internal class RootModule(plugin: LifecyclePlugin) {
             coreModule = coreModule,
             ratingPlayerModule = ratingPlayerModule,
             ratingPlayersModule = ratingPlayersModule,
-            skinSource = skinModule.skinSource
+            skinSource = skinSource
         )
     }
 

@@ -6,7 +6,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.astrainteractive.astralibs.server.player.BukkitOnlineKPlayer
 import ru.astrainteractive.astralibs.skin.api.SkinSource
-import ru.astrainteractive.astralibs.skin.component.HeadSkinsComponent
 import ru.astrainteractive.astrarating.core.di.CoreModule
 import ru.astrainteractive.astrarating.gui.api.rating.player.di.RatingPlayerModule
 import ru.astrainteractive.astrarating.gui.api.rating.ranking.di.RatingPlayersModule
@@ -40,7 +39,7 @@ internal class BukkitGuiRouter(
                     translationKrate = coreModule.translationKrate,
                     buttonItemResolver = buttonItemResolver,
                     dispatchers = coreModule.dispatchers,
-                    headSkinsComponent = HeadSkinsComponent(skinSource, dispatchers)
+                    skinSource = skinSource
                 ).inventory
 
                 is GuiRouter.Route.PlayerRating -> PlayerRatingsGUI(
@@ -55,7 +54,7 @@ internal class BukkitGuiRouter(
                     translationKrate = coreModule.translationKrate,
                     buttonItemResolver = buttonItemResolver,
                     dispatchers = coreModule.dispatchers,
-                    headSkinsComponent = HeadSkinsComponent(skinSource, dispatchers)
+                    skinSource = skinSource
                 ).inventory
             }
             withContext(dispatchers.Main) {
