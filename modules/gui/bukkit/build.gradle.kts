@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.minecraft.astralibs.core)
     implementation(libs.minecraft.astralibs.bukkit.core)
     implementation(libs.minecraft.astralibs.menu.bukkit)
+    implementation(libs.minecraft.astralibs.skin.bukkit)
 
     implementation(projects.modules.core.api)
     implementation(projects.modules.gui.api)

@@ -3,10 +3,21 @@
 package ru.astrainteractive.astrarating.gui.bukkit.rating.player.gui
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
 import org.bukkit.entity.Player
@@ -33,6 +44,10 @@ import ru.astrainteractive.astralibs.menu.paginator.model.isLastPage
 import ru.astrainteractive.astralibs.menu.slot.InventorySlot
 import ru.astrainteractive.astralibs.server.permission.asKPermissible
 import ru.astrainteractive.astralibs.server.util.asOnlineMinecraftPlayer
+import ru.astrainteractive.astralibs.skin.api.SkinSource
+import ru.astrainteractive.astralibs.skin.api.skinsFlow
+import ru.astrainteractive.astralibs.skin.model.PlayerSkin
+import ru.astrainteractive.astralibs.skin.model.SkinOwner
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingConfig
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingPermission
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingTranslation
@@ -51,10 +66,12 @@ import ru.astrainteractive.astrarating.gui.bukkit.slot.ratingsSortSlot
 import ru.astrainteractive.astrarating.gui.bukkit.util.normalName
 import ru.astrainteractive.astrarating.gui.bukkit.util.offlinePlayer
 import ru.astrainteractive.astrarating.gui.bukkit.util.ratingInventoryLayout
+import ru.astrainteractive.astrarating.gui.bukkit.util.toSkinOwner
 import ru.astrainteractive.klibs.kstorage.api.CachedKrate
 import ru.astrainteractive.klibs.kstorage.api.getValue
 import ru.astrainteractive.klibs.mikro.core.coroutines.CoroutineFeature
 import ru.astrainteractive.klibs.mikro.core.dispatchers.KotlinDispatchers
+import kotlin.time.Duration.Companion.milliseconds
 
 @Suppress("LongParameterList")
 internal class PlayerRatingsGUI(
@@ -65,7 +82,8 @@ internal class PlayerRatingsGUI(
     private val translationKrate: CachedKrate<AstraRatingTranslation>,
     configKrate: CachedKrate<AstraRatingConfig>,
     buttonItemResolver: ButtonItemResolver,
-    private val dispatchers: KotlinDispatchers
+    private val dispatchers: KotlinDispatchers,
+    private val skinSource: SkinSource
 ) : InventoryMenu() {
     override val childComponents: List<CoroutineScope>
         get() = listOf(ratingPlayerComponent)
@@ -139,6 +157,32 @@ internal class PlayerRatingsGUI(
             .asKPermissible()
             .hasPermission(AstraRatingPermission.DeleteReport)
 
+    private val visibleSkinOwners: Flow<List<SkinOwner>> = combine(
+        ratingPlayerComponent.model,
+        paginator.paginatorContextStateFlow,
+        transform = { model, paginatorContext ->
+            model.userRatings
+                .drop(paginatorContext.indexOfSlot(0))
+                .take(paginatorContext.maxItemsPerPage)
+                .mapNotNull { userRating -> userRating.userCreatedReport?.toSkinOwner() }
+        }
+    )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val skins: SharedFlow<Map<SkinOwner, PlayerSkin>> by lazy {
+        visibleSkinOwners
+            .distinctUntilChanged()
+            .flatMapLatest { owners -> skinSource.skinsFlow(owners) }
+            .filter { loaded -> loaded.isNotEmpty() }
+            .flowOn(dispatchers.IO)
+            .conflate()
+            .shareIn(
+                scope = menuScope,
+                started = SharingStarted.Eagerly,
+                replay = 1
+            )
+    }
+
     private val itemSlots: List<InventorySlot>
         get() {
             val ratings = ratingPlayerComponent.model.value.userRatings
@@ -148,10 +192,14 @@ internal class PlayerRatingsGUI(
                 slotContext.playerRatingsSlot(
                     index = slotIndex,
                     userCreatedReportName = userAndRating.userCreatedReport?.normalName ?: "-",
+                    userCreatedReportPlayer = userAndRating.userCreatedReport?.offlinePlayer,
                     isPositive = userAndRating.rating > 0,
                     message = userAndRating.message,
                     ratedPlayer = userAndRating.reportedUser.offlinePlayer,
                     canDelete = canDelete,
+                    skin = userAndRating.userCreatedReport?.let { user ->
+                        skins.replayCache.firstOrNull()?.get(user.toSkinOwner())
+                    },
                     click = Click { clickEvent ->
                         if (!canDelete) return@Click
                         if (clickEvent.click != ClickType.LEFT) return@Click
@@ -202,6 +250,14 @@ internal class PlayerRatingsGUI(
         paginator.paginatorContextStateFlow
             .drop(1)
             .onEach { withContext(dispatchers.Main) { render() } }
+            .launchIn(menuScope)
+
+        skins
+            .filter { !ratingPlayerComponent.model.value.isLoading }
+            .onEach {
+                render()
+                delay(250.milliseconds)
+            }
             .launchIn(menuScope)
     }
 }

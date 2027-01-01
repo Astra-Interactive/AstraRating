@@ -2,14 +2,16 @@
 
 package ru.astrainteractive.astrarating.gui.bukkit.slot
 
-import org.bukkit.Bukkit
+import org.bukkit.Material
 import org.bukkit.OfflinePlayer
+import org.bukkit.inventory.ItemStack
 import ru.astrainteractive.astralibs.menu.clicker.Click
 import ru.astrainteractive.astralibs.menu.slot.InventorySlot
 import ru.astrainteractive.astralibs.menu.slot.editMeta
 import ru.astrainteractive.astralibs.menu.slot.setIndex
 import ru.astrainteractive.astralibs.menu.slot.setItemStack
 import ru.astrainteractive.astralibs.menu.slot.setOnClickListener
+import ru.astrainteractive.astralibs.skin.model.PlayerSkin
 import ru.astrainteractive.astrarating.gui.bukkit.context.SlotContext
 import ru.astrainteractive.astrarating.gui.bukkit.util.splitMessageLines
 import ru.astrainteractive.astrarating.gui.bukkit.util.toHeadItemStack
@@ -18,14 +20,16 @@ import ru.astrainteractive.astrarating.gui.bukkit.util.toHeadItemStack
 internal fun SlotContext.playerRatingsSlot(
     index: Int,
     userCreatedReportName: String,
+    userCreatedReportPlayer: OfflinePlayer?,
     isPositive: Boolean,
     message: String,
     ratedPlayer: OfflinePlayer,
     canDelete: Boolean,
-    click: Click
+    click: Click,
+    skin: PlayerSkin?
 ): InventorySlot = InventorySlot.Builder()
     .setIndex(index)
-    .setItemStack(Bukkit.getOfflinePlayer(userCreatedReportName).toHeadItemStack())
+    .setItemStack(userCreatedReportPlayer?.toHeadItemStack(skin) ?: ItemStack(Material.PLAYER_HEAD))
     .editMeta {
         displayName(translation.menu.playerName(userCreatedReportName).toComponent(locale))
         buildList {
