@@ -5,7 +5,7 @@ import org.bukkit.OfflinePlayer
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.SkullMeta
 import ru.astrainteractive.astralibs.skin.model.PlayerSkin
-import ru.astrainteractive.astralibs.skin.util.applyHead
+import ru.astrainteractive.astralibs.skin.util.applySkin
 import kotlin.time.Instant
 
 internal val OfflinePlayer.firstPlayedAt: Instant?
@@ -17,7 +17,7 @@ internal val OfflinePlayer.lastPlayedAt: Instant?
 internal fun OfflinePlayer.toHeadItemStack(skin: PlayerSkin?): ItemStack {
     val item = ItemStack(Material.PLAYER_HEAD)
     val meta: SkullMeta = item.itemMeta as SkullMeta
-    meta.applyHead(this, skin)
+    if (skin != null) meta.applySkin(uniqueId, skin)
     item.itemMeta = meta
     return item
 }
