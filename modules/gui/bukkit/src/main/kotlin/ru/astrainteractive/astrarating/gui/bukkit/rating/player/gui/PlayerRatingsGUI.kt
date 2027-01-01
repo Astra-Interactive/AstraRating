@@ -6,9 +6,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -16,7 +17,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
 import org.bukkit.entity.Player
@@ -168,18 +169,22 @@ internal class PlayerRatingsGUI(
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val skins: StateFlow<Map<SkinOwner, PlayerSkin>> by lazy {
+    private val skins: SharedFlow<Map<SkinOwner, PlayerSkin>> by lazy {
         visibleSkinOwners
             .distinctUntilChanged()
             .flatMapLatest { owners -> skinSource.skinsFlow(owners) }
             .filter { loaded -> loaded.isNotEmpty() }
             .flowOn(dispatchers.IO)
-            .stateIn(
+            .conflate()
+            .shareIn(
                 scope = menuScope,
                 started = SharingStarted.Eagerly,
-                initialValue = emptyMap()
+                replay = 1
             )
     }
+
+    private val loadedSkins: Map<SkinOwner, PlayerSkin>
+        get() = skins.replayCache.firstOrNull().orEmpty()
 
     private val itemSlots: List<InventorySlot>
         get() {
@@ -195,7 +200,7 @@ internal class PlayerRatingsGUI(
                     message = userAndRating.message,
                     ratedPlayer = userAndRating.reportedUser.offlinePlayer,
                     canDelete = canDelete,
-                    skin = userAndRating.userCreatedReport?.let { user -> skins.value[user.toSkinOwner()] },
+                    skin = userAndRating.userCreatedReport?.let { user -> loadedSkins[user.toSkinOwner()] },
                     click = Click { clickEvent ->
                         if (!canDelete) return@Click
                         if (clickEvent.click != ClickType.LEFT) return@Click
@@ -249,7 +254,7 @@ internal class PlayerRatingsGUI(
             .launchIn(menuScope)
 
         skins
-            .filter { loaded -> loaded.isNotEmpty() && !ratingPlayerComponent.model.value.isLoading }
+            .filter { !ratingPlayerComponent.model.value.isLoading }
             .onEach {
                 render()
                 delay(250.milliseconds)
