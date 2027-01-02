@@ -1,6 +1,6 @@
 package ru.astrainteractive.astrarating.gui.bukkit.di
 
-import ru.astrainteractive.astralibs.skin.api.MenuSkinBinder
+import ru.astrainteractive.astralibs.skin.api.SkinSource
 import ru.astrainteractive.astrarating.core.di.CoreModule
 import ru.astrainteractive.astrarating.gui.api.di.GuiModule
 import ru.astrainteractive.astrarating.gui.api.rating.player.di.RatingPlayerModule
@@ -13,7 +13,7 @@ class GuiBukkitModule(
     coreModule: CoreModule,
     ratingPlayerModule: RatingPlayerModule,
     ratingPlayersModule: RatingPlayersModule,
-    menuSkinBinderFactory: MenuSkinBinder.Factory
+    skinSource: SkinSource
 ) : GuiModule {
     private val itemModule = BukkitItemModule()
 
@@ -22,6 +22,6 @@ class GuiBukkitModule(
         ratingPlayerModule = ratingPlayerModule,
         ratingPlayersModule = ratingPlayersModule,
         buttonItemResolver = itemModule.buttonItemResolver,
-        menuSkinBinderFactory = menuSkinBinderFactory
+        skinSource = skinSource
     )
 }

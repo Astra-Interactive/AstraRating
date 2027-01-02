@@ -3,16 +3,20 @@
 package ru.astrainteractive.astrarating.gui.bukkit.rating.ranking.gui
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
+import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryOpenEvent
+import org.bukkit.inventory.meta.SkullMeta
 import ru.astrainteractive.astralibs.coroutines.withTimings
 import ru.astrainteractive.astralibs.menu.clicker.Click
 import ru.astrainteractive.astralibs.menu.core.clear
@@ -31,8 +35,9 @@ import ru.astrainteractive.astralibs.menu.paginator.model.isFirstPage
 import ru.astrainteractive.astralibs.menu.paginator.model.isLastPage
 import ru.astrainteractive.astralibs.menu.slot.InventorySlot
 import ru.astrainteractive.astralibs.server.util.asOnlineMinecraftPlayer
-import ru.astrainteractive.astralibs.skin.api.MenuSkinBinder
+import ru.astrainteractive.astralibs.skin.api.SkinSource
 import ru.astrainteractive.astralibs.skin.model.SkinOwner
+import ru.astrainteractive.astralibs.skin.util.applySkin
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingConfig
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingTranslation
 import ru.astrainteractive.astrarating.gui.api.rating.ranking.component.RatingPlayersComponent
@@ -61,7 +66,7 @@ internal class RatingsGUI(
     buttonItemResolver: ButtonItemResolver,
     private val ratingPlayersComponent: RatingPlayersComponent,
     private val router: GuiRouter,
-    private val skinBinder: MenuSkinBinder
+    private val skinSource: SkinSource
 ) : InventoryMenu() {
 
     override val childComponents: List<CoroutineScope>
@@ -94,6 +99,7 @@ internal class RatingsGUI(
     override val inventorySize: InventorySize = InventorySize.XL
 
     private val paginator = DefaultPaginator(maxItemsPerPage = inventoryMap.count(RatingSlotKey.RATING_ITEM))
+    private var skinLoadJob: Job? = null
 
     private val backPageButton: InventorySlot
         get() = slotContext.backPageSlot(
@@ -131,6 +137,26 @@ internal class RatingsGUI(
         setInventorySlot(backPageButton)
     }
 
+    private fun loadSkins(headSlots: Map<Int, SkinOwner>) {
+        skinLoadJob?.cancel()
+        if (headSlots.isEmpty()) return
+        skinLoadJob = menuScope.launch {
+            headSlots.forEach { (slotIndex, owner) ->
+                launch(dispatchers.IO) {
+                    val skin = skinSource.loadSkin(owner).getOrNull() ?: return@launch
+                    withContext(dispatchers.Main) {
+                        val item = inventory.getItem(slotIndex) ?: return@withContext
+                        if (item.type != Material.PLAYER_HEAD) return@withContext
+                        item.editMeta(SkullMeta::class.java) { meta ->
+                            meta.applySkin(owner.uuid, skin)
+                        }
+                        inventory.setItem(slotIndex, item)
+                    }
+                }
+            }
+        }
+    }
+
     private fun renderItemSlots() {
         val model = ratingPlayersComponent.model.value
         val headSlots = mutableMapOf<Int, SkinOwner>()
@@ -147,7 +173,7 @@ internal class RatingsGUI(
                 ratingTotal = userAndRating.ratingTotal,
                 ratingCounts = userAndRating.ratingCounts,
                 playerName = playerName,
-                skin = skinBinder.findCached(owner.uuid),
+                skin = null,
                 click = Click {
                     val route = GuiRouter.Route.PlayerRating(
                         inventoryOwner = playerHolder.player.asOnlineMinecraftPlayer(),
@@ -159,7 +185,7 @@ internal class RatingsGUI(
             )
         }
         setInventorySlot(slots)
-        skinBinder.updateSlots(this, headSlots)
+        loadSkins(headSlots)
     }
 
     override fun render() {
@@ -170,15 +196,13 @@ internal class RatingsGUI(
     }
 
     override fun onInventoryOpenEvent(e: InventoryOpenEvent) {
-        skinBinder.attach(this)
-
         ratingPlayersComponent.model
             .onEach { model ->
                 paginator.setMaxItems(model.userRatings.size)
                 if (model.isLoading) {
                     clear()
                     setManageButtons()
-                    skinBinder.clear()
+                    skinLoadJob?.cancel()
                     guiLoadingIndicator.display(menuScope)
                     return@onEach
                 }
