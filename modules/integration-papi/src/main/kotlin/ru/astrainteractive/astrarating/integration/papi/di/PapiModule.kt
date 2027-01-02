@@ -1,9 +1,11 @@
 package ru.astrainteractive.astrarating.integration.papi.di
 
 import kotlinx.serialization.StringFormat
-import org.bukkit.Bukkit
 import ru.astrainteractive.astralibs.expansion.PlaceholderExpansionFacade
+import ru.astrainteractive.astralibs.expansion.asLifecycle
 import ru.astrainteractive.astralibs.lifecycle.Lifecycle
+import ru.astrainteractive.astralibs.lifecycle.asLifecycle
+import ru.astrainteractive.astralibs.server.plugin.PluginStatusProvider
 import ru.astrainteractive.astralibs.util.parseOrWriteIntoDefault
 import ru.astrainteractive.astrarating.data.dao.rating.api.RatingCache
 import ru.astrainteractive.astrarating.integration.papi.placeholder.expansion.ColorPlaceholder
@@ -19,11 +21,9 @@ import java.io.File
 class PapiModule(
     ratingCache: RatingCache,
     dataFolder: File,
-    yamlStringFormat: StringFormat
+    yamlStringFormat: StringFormat,
+    private val pluginStatusProvider: PluginStatusProvider
 ) : Logger by JUtiltLogger("AstraRating-PapiModule") {
-    private val isPapiEnabled: Boolean
-        get() = Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")
-
     private val papiConfiguration = DefaultMutableKrate(
         factory = ::PapiConfig,
         loader = {
@@ -34,6 +34,7 @@ class PapiModule(
             )
         }
     ).asStateFlowMutableKrate()
+
     private val placeholderFacade: PlaceholderExpansionFacade by lazy {
         RatingPlaceholderExpansion(
             placeholders = listOf(
@@ -43,23 +44,12 @@ class PapiModule(
         )
     }
 
-    val lifecycle: Lifecycle = Lifecycle.Lambda(
-        onEnable = {
-            if (!isPapiEnabled) return@Lambda
-            placeholderFacade.register()
-        },
-        onReload = {
-            if (!isPapiEnabled) {
-                papiConfiguration.getValue()
-                return@Lambda
+    val lifecycle: Lifecycle by lazy {
+        buildList {
+            if (pluginStatusProvider.isPluginEnabled("PlaceholderAPI")) {
+                add(placeholderFacade.asLifecycle(pluginStatusProvider))
             }
-            if (placeholderFacade.isRegistered()) placeholderFacade.unregister()
-            placeholderFacade.register()
-            papiConfiguration.getValue()
-        },
-        onDisable = {
-            if (!isPapiEnabled) return@Lambda
-            if (placeholderFacade.isRegistered()) placeholderFacade.unregister()
-        }
-    )
+            add(Lifecycle.Lambda(onReload = { papiConfiguration.getValue() }))
+        }.asLifecycle(logger = this)
+    }
 }

@@ -9,8 +9,11 @@ import ru.astrainteractive.astralibs.command.api.registrar.PaperCommandRegistrar
 import ru.astrainteractive.astralibs.coroutines.DefaultBukkitDispatchers
 import ru.astrainteractive.astralibs.lifecycle.Lifecycle
 import ru.astrainteractive.astralibs.lifecycle.LifecyclePlugin
+import ru.astrainteractive.astralibs.lifecycle.asLifecycle
 import ru.astrainteractive.astralibs.server.bridge.BukkitPlatformServer
 import ru.astrainteractive.astralibs.server.bridge.PlatformServer
+import ru.astrainteractive.astralibs.server.plugin.PluginStatusProvider
+import ru.astrainteractive.astralibs.server.plugin.asPluginStatusProvider
 import ru.astrainteractive.astralibs.skin.api.CachedSkinSource
 import ru.astrainteractive.astralibs.skin.model.SkinOwner
 import ru.astrainteractive.astralibs.skin.util.createSkinSource
@@ -29,10 +32,15 @@ import ru.astrainteractive.astrarating.gui.api.rating.ranking.di.RatingPlayersMo
 import ru.astrainteractive.astrarating.gui.bukkit.di.GuiBukkitModule
 import ru.astrainteractive.astrarating.integration.papi.di.PapiModule
 import ru.astrainteractive.klibs.mikro.core.coroutines.propagateCancellationException
+import ru.astrainteractive.klibs.mikro.core.logging.JUtiltLogger
+import ru.astrainteractive.klibs.mikro.core.logging.Logger
 import java.util.UUID
 
-internal class RootModule(plugin: LifecyclePlugin) {
+internal class RootModule(plugin: LifecyclePlugin) : Logger by JUtiltLogger("AstraRating-RootModule") {
     private val platformServer: PlatformServer by lazy { BukkitPlatformServer() }
+    private val pluginStatusProvider: PluginStatusProvider by lazy {
+        plugin.server.pluginManager.asPluginStatusProvider()
+    }
 
     private val coreModule: CoreModule by lazy {
         CoreModule(
@@ -73,7 +81,8 @@ internal class RootModule(plugin: LifecyclePlugin) {
         PapiModule(
             ratingCache = ratingStorageModule.ratingCache,
             dataFolder = bukkitModule.plugin.dataFolder,
-            yamlStringFormat = coreModule.yamlStringFormat
+            yamlStringFormat = coreModule.yamlStringFormat,
+            pluginStatusProvider = pluginStatusProvider
         )
     }
 
@@ -104,7 +113,8 @@ internal class RootModule(plugin: LifecyclePlugin) {
         GuiBukkitModule(
             coreModule = coreModule,
             ratingPlayerModule = ratingPlayerModule,
-            ratingPlayersModule = ratingPlayersModule
+            ratingPlayersModule = ratingPlayersModule,
+            pluginStatusProvider = pluginStatusProvider
         )
     }
 
@@ -130,20 +140,9 @@ internal class RootModule(plugin: LifecyclePlugin) {
             platformServer = platformServer
         )
     }
-    private val lifecycles: List<Lifecycle>
-        get() = listOf(
-            coreModule.lifecycle,
-            bukkitModule.lifecycle,
-            exposedModule.lifecycle,
-            ratingStorageModule.lifecycle,
-            commandsModule.lifecycle,
-            eventModule.lifecycle,
-            papiModule.lifecycle,
-        )
 
-    val lifecycle: Lifecycle = Lifecycle.Lambda(
+    private val skinWarmUpLifecycle: Lifecycle = Lifecycle.Lambda(
         onEnable = {
-            lifecycles.forEach(Lifecycle::onEnable)
             coreModule.ioScope.launch {
                 val owners = ratingStorageModule.ratedUsersCache
                     .fetchUsersTotalRating()
@@ -156,8 +155,19 @@ internal class RootModule(plugin: LifecyclePlugin) {
                     }
                 owners.forEach { owner -> skinSource.loadSkin(owner) }
             }
-        },
-        onReload = { lifecycles.forEach(Lifecycle::onReload) },
-        onDisable = { lifecycles.forEach(Lifecycle::onDisable) },
+        }
     )
+
+    val lifecycle: Lifecycle by lazy {
+        listOf(
+            coreModule.lifecycle,
+            bukkitModule.lifecycle,
+            exposedModule.lifecycle,
+            ratingStorageModule.lifecycle,
+            commandsModule.lifecycle,
+            eventModule.lifecycle,
+            papiModule.lifecycle,
+            skinWarmUpLifecycle,
+        ).asLifecycle(logger = this)
+    }
 }
