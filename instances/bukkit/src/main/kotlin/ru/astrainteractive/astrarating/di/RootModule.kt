@@ -88,19 +88,23 @@ internal class RootModule(plugin: LifecyclePlugin) {
         RatingPlayerModule(
             ratingRepository = ratingStorageModule.ratingRepository,
             dispatchers = coreModule.dispatchers,
+            skinSource = skinSource
         )
     }
 
     private val ratingPlayersModule: RatingPlayersModule by lazy {
-        RatingPlayersModule(ratedUsersCache = ratingStorageModule.ratedUsersCache, dispatchers = coreModule.dispatchers)
+        RatingPlayersModule(
+            ratedUsersCache = ratingStorageModule.ratedUsersCache,
+            dispatchers = coreModule.dispatchers,
+            skinSource = skinSource
+        )
     }
 
     private val guiModule: GuiModule by lazy {
         GuiBukkitModule(
             coreModule = coreModule,
             ratingPlayerModule = ratingPlayerModule,
-            ratingPlayersModule = ratingPlayersModule,
-            skinSource = skinSource
+            ratingPlayersModule = ratingPlayersModule
         )
     }
 
