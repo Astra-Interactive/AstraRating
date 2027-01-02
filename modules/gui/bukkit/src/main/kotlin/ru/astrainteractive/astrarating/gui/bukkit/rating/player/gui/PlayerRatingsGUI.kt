@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
+import org.bukkit.Bukkit
+import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
 import org.bukkit.event.inventory.InventoryClickEvent
@@ -50,14 +52,13 @@ import ru.astrainteractive.astrarating.gui.bukkit.slot.nextPageSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.playerRatingsSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.prevPageSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.ratingsSortSlot
-import ru.astrainteractive.astrarating.gui.bukkit.util.normalName
-import ru.astrainteractive.astrarating.gui.bukkit.util.offlinePlayer
 import ru.astrainteractive.astrarating.gui.bukkit.util.ratingInventoryLayout
 import ru.astrainteractive.astrarating.gui.bukkit.util.toSkinOwner
 import ru.astrainteractive.klibs.kstorage.api.CachedKrate
 import ru.astrainteractive.klibs.kstorage.api.getValue
 import ru.astrainteractive.klibs.mikro.core.coroutines.CoroutineFeature
 import ru.astrainteractive.klibs.mikro.core.dispatchers.KotlinDispatchers
+import java.util.UUID
 
 @Suppress("LongParameterList")
 internal class PlayerRatingsGUI(
@@ -157,18 +158,24 @@ internal class PlayerRatingsGUI(
     private fun renderItemSlots() {
         val ratings = ratingPlayerComponent.model.value.userRatings
         val headSlots = mutableMapOf<Int, SkinOwner>()
+        val reportedPlayers = HashMap<String, OfflinePlayer>()
         val slots = inventoryMap.mapSlotsNotNullIndexed(RatingSlotKey.RATING_ITEM) { itemIndex, slotIndex ->
             val index = paginator.context.indexOfSlot(itemIndex)
             val userAndRating = ratings.getOrNull(index) ?: return@mapSlotsNotNullIndexed null
             val owner = userAndRating.userCreatedReport?.toSkinOwner()
             if (owner != null) headSlots[slotIndex] = owner
+            val reporterOfflinePlayer = owner?.let { skinOwner -> Bukkit.getOfflinePlayer(skinOwner.uuid) }
+            val reporterName = reporterOfflinePlayer?.name ?: owner?.name ?: "-"
+            val ratedPlayer = reportedPlayers.getOrPut(userAndRating.reportedUser.minecraftUUID) {
+                Bukkit.getOfflinePlayer(UUID.fromString(userAndRating.reportedUser.minecraftUUID))
+            }
             slotContext.playerRatingsSlot(
                 index = slotIndex,
-                userCreatedReportName = userAndRating.userCreatedReport?.normalName ?: "-",
-                userCreatedReportPlayer = userAndRating.userCreatedReport?.offlinePlayer,
+                userCreatedReportName = reporterName,
+                userCreatedReportPlayer = reporterOfflinePlayer,
                 isPositive = userAndRating.rating > 0,
                 message = userAndRating.message,
-                ratedPlayer = userAndRating.reportedUser.offlinePlayer,
+                ratedPlayer = ratedPlayer,
                 canDelete = canDelete,
                 skin = owner?.uuid?.let(skinBinder::findCached),
                 click = Click { clickEvent ->
@@ -204,10 +211,10 @@ internal class PlayerRatingsGUI(
                     setManageButtons()
                     skinBinder.clear()
                     guiLoadingIndicator.display(menuScope)
-                } else {
-                    guiLoadingIndicator.stop()
-                    render()
+                    return@onEach
                 }
+                guiLoadingIndicator.stop()
+                render()
             }
             .flowOn(dispatchers.Main)
             .launchIn(menuScope)

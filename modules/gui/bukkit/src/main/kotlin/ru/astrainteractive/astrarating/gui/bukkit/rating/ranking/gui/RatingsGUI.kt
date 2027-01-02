@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
+import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryOpenEvent
@@ -45,8 +46,6 @@ import ru.astrainteractive.astrarating.gui.bukkit.slot.nextPageSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.playerRatingsSortSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.prevPageSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.ratingsSlot
-import ru.astrainteractive.astrarating.gui.bukkit.util.normalName
-import ru.astrainteractive.astrarating.gui.bukkit.util.offlinePlayer
 import ru.astrainteractive.astrarating.gui.bukkit.util.ratingInventoryLayout
 import ru.astrainteractive.astrarating.gui.bukkit.util.toSkinOwner
 import ru.astrainteractive.klibs.kstorage.api.CachedKrate
@@ -139,13 +138,15 @@ internal class RatingsGUI(
             val index = paginator.context.indexOfSlot(itemIndex)
             val userAndRating = model.userRatings.getOrNull(index) ?: return@mapSlotsNotNullIndexed null
             val owner = userAndRating.user.toSkinOwner()
+            val offlinePlayer = Bukkit.getOfflinePlayer(owner.uuid)
+            val playerName = offlinePlayer.name ?: owner.name
             headSlots[slotIndex] = owner
             slotContext.ratingsSlot(
                 index = slotIndex,
-                player = userAndRating.user.offlinePlayer,
+                player = offlinePlayer,
                 ratingTotal = userAndRating.ratingTotal,
                 ratingCounts = userAndRating.ratingCounts,
-                playerName = userAndRating.user.normalName,
+                playerName = playerName,
                 skin = skinBinder.findCached(owner.uuid),
                 click = Click {
                     val route = GuiRouter.Route.PlayerRating(
@@ -179,10 +180,10 @@ internal class RatingsGUI(
                     setManageButtons()
                     skinBinder.clear()
                     guiLoadingIndicator.display(menuScope)
-                } else {
-                    guiLoadingIndicator.stop()
-                    render()
+                    return@onEach
                 }
+                guiLoadingIndicator.stop()
+                render()
             }
             .flowOn(dispatchers.Main)
             .launchIn(menuScope)

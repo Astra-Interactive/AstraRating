@@ -13,7 +13,7 @@ import ru.astrainteractive.astralibs.server.bridge.BukkitPlatformServer
 import ru.astrainteractive.astralibs.server.bridge.PlatformServer
 import ru.astrainteractive.astralibs.skin.api.SkinRepository
 import ru.astrainteractive.astralibs.skin.model.SkinOwner
-import ru.astrainteractive.astralibs.skin.repository.createBukkitSkinRepository
+import ru.astrainteractive.astralibs.skin.repository.BukkitSkinRepositoryFactory
 import ru.astrainteractive.astrarating.command.di.CommandsModule
 import ru.astrainteractive.astrarating.core.di.BukkitModule
 import ru.astrainteractive.astrarating.core.di.CoreModule
@@ -45,7 +45,7 @@ internal class RootModule(plugin: LifecyclePlugin) {
     }
 
     private val skinRepository: SkinRepository by lazy {
-        createBukkitSkinRepository(plugin = plugin, ioDispatcher = coreModule.dispatchers.IO)
+        BukkitSkinRepositoryFactory(plugin = plugin, ioDispatcher = coreModule.dispatchers.IO).create()
     }
 
     private val exposedModule: ExposedModule by lazy {
