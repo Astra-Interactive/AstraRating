@@ -3,23 +3,13 @@
 package ru.astrainteractive.astrarating.gui.bukkit.rating.ranking.gui
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
+import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryOpenEvent
@@ -41,10 +31,6 @@ import ru.astrainteractive.astralibs.menu.paginator.model.isFirstPage
 import ru.astrainteractive.astralibs.menu.paginator.model.isLastPage
 import ru.astrainteractive.astralibs.menu.slot.InventorySlot
 import ru.astrainteractive.astralibs.server.util.asOnlineMinecraftPlayer
-import ru.astrainteractive.astralibs.skin.api.SkinSource
-import ru.astrainteractive.astralibs.skin.api.skinsFlow
-import ru.astrainteractive.astralibs.skin.model.PlayerSkin
-import ru.astrainteractive.astralibs.skin.model.SkinOwner
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingConfig
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingTranslation
 import ru.astrainteractive.astrarating.gui.api.rating.ranking.component.RatingPlayersComponent
@@ -58,15 +44,11 @@ import ru.astrainteractive.astrarating.gui.bukkit.slot.nextPageSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.playerRatingsSortSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.prevPageSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.ratingsSlot
-import ru.astrainteractive.astrarating.gui.bukkit.util.normalName
-import ru.astrainteractive.astrarating.gui.bukkit.util.offlinePlayer
 import ru.astrainteractive.astrarating.gui.bukkit.util.ratingInventoryLayout
-import ru.astrainteractive.astrarating.gui.bukkit.util.toSkinOwner
 import ru.astrainteractive.klibs.kstorage.api.CachedKrate
 import ru.astrainteractive.klibs.mikro.core.coroutines.CoroutineFeature
 import ru.astrainteractive.klibs.mikro.core.dispatchers.KotlinDispatchers
 import java.util.UUID
-import kotlin.time.Duration.Companion.milliseconds
 
 @Suppress("LongParameterList")
 internal class RatingsGUI(
@@ -76,8 +58,7 @@ internal class RatingsGUI(
     configKrate: CachedKrate<AstraRatingConfig>,
     buttonItemResolver: ButtonItemResolver,
     private val ratingPlayersComponent: RatingPlayersComponent,
-    private val router: GuiRouter,
-    private val skinSource: SkinSource
+    private val router: GuiRouter
 ) : InventoryMenu() {
 
     override val childComponents: List<CoroutineScope>
@@ -136,57 +117,6 @@ internal class RatingsGUI(
             click = { ratingPlayersComponent.onSortClicked() }
         )
 
-    private val visibleSkinOwners: Flow<List<SkinOwner>> = combine(
-        ratingPlayersComponent.model,
-        paginator.paginatorContextStateFlow,
-        transform = { model, paginatorContext ->
-            model.userRatings
-                .drop(paginatorContext.indexOfSlot(0))
-                .take(paginatorContext.maxItemsPerPage)
-                .map { userRating -> userRating.user.toSkinOwner() }
-        }
-    )
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val skins: SharedFlow<Map<SkinOwner, PlayerSkin>> by lazy {
-        visibleSkinOwners
-            .distinctUntilChanged()
-            .flatMapLatest { owners -> skinSource.skinsFlow(owners) }
-            .filter { loaded -> loaded.isNotEmpty() }
-            .flowOn(dispatchers.IO)
-            .conflate()
-            .shareIn(
-                scope = menuScope,
-                started = SharingStarted.Eagerly,
-                replay = 1
-            )
-    }
-
-    private val itemSlots: List<InventorySlot>
-        get() {
-            val model = ratingPlayersComponent.model.value
-            return inventoryMap.mapSlotsNotNullIndexed(RatingSlotKey.RATING_ITEM) { itemIndex, slotIndex ->
-                val index = paginator.context.indexOfSlot(itemIndex)
-                val userAndRating = model.userRatings.getOrNull(index) ?: return@mapSlotsNotNullIndexed null
-                slotContext.ratingsSlot(
-                    index = slotIndex,
-                    player = userAndRating.user.offlinePlayer,
-                    ratingTotal = userAndRating.ratingTotal,
-                    ratingCounts = userAndRating.ratingCounts,
-                    playerName = userAndRating.user.normalName,
-                    skin = skins.replayCache.firstOrNull()?.get(userAndRating.user.toSkinOwner()),
-                    click = Click {
-                        val route = GuiRouter.Route.PlayerRating(
-                            inventoryOwner = playerHolder.player.asOnlineMinecraftPlayer(),
-                            selectedPlayerName = userAndRating.user.minecraftName,
-                            selectedPlayerUUID = userAndRating.user.minecraftUUID.let(UUID::fromString)
-                        )
-                        router.navigate(route)
-                    }
-                )
-            }
-        }
-
     override fun onInventoryClickEvent(e: InventoryClickEvent) {
         super.onInventoryClickEvent(e)
         e.isCancelled = true
@@ -198,11 +128,39 @@ internal class RatingsGUI(
         setInventorySlot(backPageButton)
     }
 
+    private fun renderItemSlots() {
+        val model = ratingPlayersComponent.model.value
+        val slots = inventoryMap.mapSlotsNotNullIndexed(RatingSlotKey.RATING_ITEM) { itemIndex, slotIndex ->
+            val index = paginator.context.indexOfSlot(itemIndex)
+            val userAndRating = model.userRatings.getOrNull(index) ?: return@mapSlotsNotNullIndexed null
+            val playerUuid = UUID.fromString(userAndRating.user.minecraftUUID)
+            val offlinePlayer = Bukkit.getOfflinePlayer(playerUuid)
+            val playerName = offlinePlayer.name ?: userAndRating.user.minecraftName
+            slotContext.ratingsSlot(
+                index = slotIndex,
+                player = offlinePlayer,
+                ratingTotal = userAndRating.ratingTotal,
+                ratingCounts = userAndRating.ratingCounts,
+                playerName = playerName,
+                skin = userAndRating.skin,
+                click = Click {
+                    val route = GuiRouter.Route.PlayerRating(
+                        inventoryOwner = playerHolder.player.asOnlineMinecraftPlayer(),
+                        selectedPlayerName = userAndRating.user.minecraftName,
+                        selectedPlayerUUID = playerUuid
+                    )
+                    router.navigate(route)
+                }
+            )
+        }
+        setInventorySlot(slots)
+    }
+
     override fun render() {
         super.render()
         setManageButtons()
         setInventorySlot(sortButton)
-        setInventorySlot(itemSlots)
+        renderItemSlots()
     }
 
     override fun onInventoryOpenEvent(e: InventoryOpenEvent) {
@@ -213,10 +171,10 @@ internal class RatingsGUI(
                     clear()
                     setManageButtons()
                     guiLoadingIndicator.display(menuScope)
-                } else {
-                    guiLoadingIndicator.stop()
-                    render()
+                    return@onEach
                 }
+                guiLoadingIndicator.stop()
+                render()
             }
             .flowOn(dispatchers.Main)
             .launchIn(menuScope)
@@ -224,14 +182,6 @@ internal class RatingsGUI(
         paginator.paginatorContextStateFlow
             .drop(1)
             .onEach { withContext(dispatchers.Main) { render() } }
-            .launchIn(menuScope)
-
-        skins
-            .filter { !ratingPlayersComponent.model.value.isLoading }
-            .onEach {
-                render()
-                delay(250.milliseconds)
-            }
             .launchIn(menuScope)
     }
 }

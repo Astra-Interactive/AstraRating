@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import ru.astrainteractive.astrarating.data.dao.rating.model.RatingType
 import ru.astrainteractive.astrarating.data.dao.rating.model.UserRating
+import ru.astrainteractive.astrarating.gui.api.rating.player.model.UserRatingWithSkin
 import ru.astrainteractive.astrarating.gui.api.rating.player.model.UserRatingsSort
 import java.util.UUID
 
@@ -17,14 +18,14 @@ interface RatingPlayerComponent : CoroutineScope {
     data class Model(
         val playerName: String,
         val playerUUID: UUID,
-        val allRatings: List<UserRating>,
+        val allRatings: List<UserRatingWithSkin>,
         val sort: UserRatingsSort,
         val isLoading: Boolean
     ) {
-        val userRatings: List<UserRating>
-            get() = allRatings.filter { rating -> rating.userCreatedReport != null }
+        val userRatings: List<UserRatingWithSkin>
+            get() = allRatings.filter { item -> item.rating.userCreatedReport != null }
 
         val killCounts: Int
-            get() = allRatings.count { rating -> rating.ratingType == RatingType.PLAYER_KILL }
+            get() = allRatings.count { item -> item.rating.ratingType == RatingType.PLAYER_KILL }
     }
 }

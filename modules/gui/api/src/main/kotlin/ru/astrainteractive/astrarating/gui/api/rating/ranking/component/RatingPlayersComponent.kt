@@ -2,7 +2,7 @@ package ru.astrainteractive.astrarating.gui.api.rating.ranking.component
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import ru.astrainteractive.astrarating.data.dao.rating.model.RatedUser
+import ru.astrainteractive.astrarating.gui.api.rating.ranking.model.RatedUserWithSkin
 import ru.astrainteractive.astrarating.gui.api.rating.ranking.model.UsersRatingsSort
 
 interface RatingPlayersComponent : CoroutineScope {
@@ -11,7 +11,7 @@ interface RatingPlayersComponent : CoroutineScope {
     fun onSortClicked(isRightClick: Boolean = false)
 
     data class Model(
-        val userRatings: List<RatedUser>,
+        val userRatings: List<RatedUserWithSkin>,
         val sort: UsersRatingsSort,
         val isLoading: Boolean
     )

@@ -16,6 +16,7 @@ dependencies {
     implementation(libs.kotlin.coroutines.core)
     implementation(libs.minecraft.astralibs.command)
     implementation(libs.minecraft.astralibs.core)
+    implementation(libs.minecraft.astralibs.skin.bukkit)
 
     implementation(projects.modules.core.api)
     implementation(projects.modules.data.dao)
