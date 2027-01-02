@@ -10,13 +10,14 @@ import ru.astrainteractive.astralibs.command.api.argumenttype.IntArgumentConvert
 import ru.astrainteractive.astralibs.command.api.brigadier.command.MultiplatformCommand
 import ru.astrainteractive.astralibs.command.api.exception.BadArgumentException
 import ru.astrainteractive.astralibs.command.api.exception.CommandException
+import ru.astrainteractive.astralibs.command.api.exception.DefaultCommandExceptionHandler
 import ru.astrainteractive.astralibs.command.api.exception.LocalizableComponentCommandException
 import ru.astrainteractive.astralibs.command.api.exception.NoPlayerException
 import ru.astrainteractive.astralibs.command.api.exception.NoPotionEffectTypeException
 import ru.astrainteractive.astralibs.localization.component.LocalizableComponent
 import ru.astrainteractive.astralibs.localization.text.LocalizedText
-import ru.astrainteractive.astrarating.command.fake.FakeMultiplatformCommands
-import ru.astrainteractive.astrarating.command.fake.RecordingConsoleKCommandSender
+import ru.astrainteractive.astralibs.testing.command.FakeMultiplatformCommands
+import ru.astrainteractive.astralibs.testing.command.RecordingConsoleKCommandSender
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingPermission
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingTranslation
 import ru.astrainteractive.klibs.kstorage.api.asCachedMutableKrate
@@ -25,20 +26,20 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class CommandExceptionHandlerTest {
-    private val sender = RecordingConsoleKCommandSender(grantedPermissions = emptySet())
-    private val multiplatformCommand = MultiplatformCommand(FakeMultiplatformCommands(sender))
+    private val sender = RecordingConsoleKCommandSender()
+    private val multiplatformCommand = MultiplatformCommand(FakeMultiplatformCommands(senderProvider = { sender }))
     private val translationKrate = DefaultMutableKrate(
         factory = ::AstraRatingTranslation,
         loader = { null }
     ).asCachedMutableKrate()
-    private val handler = CommandExceptionHandler(
+    private val handler = DefaultCommandExceptionHandler(
         multiplatformCommand = multiplatformCommand,
-        translationKrate = translationKrate
+        messagesProvider = { translationKrate.cachedValue.commandError }
     )
     private val commandError = AstraRatingTranslation().commandError
 
     private fun assertSenderReadOnly(message: LocalizableComponent) {
-        assertEquals(listOf(message), sender.messages)
+        assertEquals(listOf(message.toComponent(sender.locale)), sender.sentComponents)
     }
 
     private fun execute(command: LiteralArgumentBuilder<Any>, input: String): Int {
@@ -165,10 +166,10 @@ class CommandExceptionHandlerTest {
 
     @Test
     fun GIVEN_sender_that_can_not_be_resolved_WHEN_command_fails_THEN_command_completes() {
-        val unresolvedMultiplatformCommand = MultiplatformCommand(FakeMultiplatformCommands(sender = null))
-        val unresolvedHandler = CommandExceptionHandler(
+        val unresolvedMultiplatformCommand = MultiplatformCommand(FakeMultiplatformCommands())
+        val unresolvedHandler = DefaultCommandExceptionHandler(
             multiplatformCommand = unresolvedMultiplatformCommand,
-            translationKrate = translationKrate
+            messagesProvider = { translationKrate.cachedValue.commandError }
         )
         val command = with(unresolvedMultiplatformCommand) {
             command("arating") {

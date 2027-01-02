@@ -13,12 +13,10 @@ import ru.astrainteractive.astralibs.command.api.exception.NoPlayerException
 import ru.astrainteractive.astralibs.server.bridge.PlatformServer
 import ru.astrainteractive.astralibs.server.player.KPlayer
 import ru.astrainteractive.astralibs.server.player.OnlineKPlayer
-import ru.astrainteractive.astrarating.command.api.CommandExceptionHandler
 import ru.astrainteractive.astrarating.command.model.UsageCommandException
 import ru.astrainteractive.astrarating.command.rating.model.RatingCommand
 
 internal class RatingLiteralArgumentBuilder(
-    private val commandExceptionHandler: CommandExceptionHandler,
     private val multiplatformCommand: MultiplatformCommand,
     private val platformServer: PlatformServer,
     private val ratingCommandExecutor: RatingCommandExecutor,
@@ -46,7 +44,7 @@ internal class RatingLiteralArgumentBuilder(
                 ) { playerArg ->
                     hints { onlinePlayerNames() }
 
-                    runs(commandExceptionHandler::onFailure) { ctx ->
+                    runs { ctx ->
                         val executor = ctx.requirePlayer()
                         val target = ctx.requireOnlinePlayer(playerArg)
 
@@ -89,7 +87,7 @@ internal class RatingLiteralArgumentBuilder(
     private fun LiteralArgumentBuilder<Any>.ratingCommand() {
         with(multiplatformCommand) {
             literal("rating") {
-                runs(commandExceptionHandler::onFailure) { ctx -> openRatingGui(ctx) }
+                runs { ctx -> openRatingGui(ctx) }
 
                 argument(
                     "like_dislike",
@@ -116,7 +114,7 @@ internal class RatingLiteralArgumentBuilder(
                         ) { messageArg ->
                             hints { listOf("...") }
 
-                            runs(commandExceptionHandler::onFailure) { ctx ->
+                            runs { ctx ->
                                 val executor = ctx.requirePlayer()
                                 val value = ctx.requireRatingValue(ratingTypeArg)
                                 val ratedPlayer = ctx.requireOfflinePlayer(playerArg)
@@ -142,7 +140,7 @@ internal class RatingLiteralArgumentBuilder(
             command("arating") {
                 playerCommand()
                 ratingCommand()
-                runs(commandExceptionHandler::onFailure) { ctx -> openRatingGui(ctx) }
+                runs { ctx -> openRatingGui(ctx) }
             }
         }
     }
