@@ -20,7 +20,7 @@ internal class DefaultRatingPlayersComponent(
     override val model = MutableStateFlow(
         RatingPlayersComponent.Model(
             userRatings = emptyList(),
-            sort = UsersRatingsSort.TotalRating(true),
+            sort = UsersRatingsSort.TotalRating(false),
             isLoading = false
         )
     )
@@ -39,9 +39,12 @@ internal class DefaultRatingPlayersComponent(
         launch(dispatchers.IO) {
             model.update { currentModel -> currentModel.copy(isLoading = true) }
             val userRatings = ratedUsersCache.fetchUsersTotalRating()
-            model.update { currentModel -> currentModel.copy(userRatings = userRatings) }
-            onSortClicked()
-            model.update { currentModel -> currentModel.copy(isLoading = false) }
+            model.update { currentModel ->
+                currentModel.copy(
+                    userRatings = userRatings.sortedBy(currentModel.sort.isAsc, RatedUser::ratingTotal),
+                    isLoading = false
+                )
+            }
         }
     }
 

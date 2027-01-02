@@ -2,6 +2,7 @@
 
 package ru.astrainteractive.astrarating.di
 
+import kotlinx.coroutines.launch
 import ru.astrainteractive.astralibs.command.api.brigadier.command.MultiplatformCommand
 import ru.astrainteractive.astralibs.command.api.brigadier.command.PaperMultiplatformCommands
 import ru.astrainteractive.astralibs.command.api.registrar.PaperCommandRegistrarContext
@@ -10,8 +11,9 @@ import ru.astrainteractive.astralibs.lifecycle.Lifecycle
 import ru.astrainteractive.astralibs.lifecycle.LifecyclePlugin
 import ru.astrainteractive.astralibs.server.bridge.BukkitPlatformServer
 import ru.astrainteractive.astralibs.server.bridge.PlatformServer
-import ru.astrainteractive.astralibs.skin.decorator.AutoSkinSource
-import ru.astrainteractive.astralibs.skin.decorator.toCached
+import ru.astrainteractive.astralibs.skin.api.SkinRepository
+import ru.astrainteractive.astralibs.skin.model.SkinOwner
+import ru.astrainteractive.astralibs.skin.repository.createBukkitSkinRepository
 import ru.astrainteractive.astrarating.command.di.CommandsModule
 import ru.astrainteractive.astrarating.core.di.BukkitModule
 import ru.astrainteractive.astrarating.core.di.CoreModule
@@ -25,6 +27,8 @@ import ru.astrainteractive.astrarating.gui.api.rating.player.di.RatingPlayerModu
 import ru.astrainteractive.astrarating.gui.api.rating.ranking.di.RatingPlayersModule
 import ru.astrainteractive.astrarating.gui.bukkit.di.GuiBukkitModule
 import ru.astrainteractive.astrarating.integration.papi.di.PapiModule
+import ru.astrainteractive.klibs.mikro.core.coroutines.propagateCancellationException
+import java.util.UUID
 
 internal class RootModule(plugin: LifecyclePlugin) {
     private val platformServer: PlatformServer by lazy { BukkitPlatformServer() }
@@ -38,6 +42,10 @@ internal class RootModule(plugin: LifecyclePlugin) {
     }
     private val bukkitModule: BukkitModule by lazy {
         BukkitModule(plugin)
+    }
+
+    private val skinRepository: SkinRepository by lazy {
+        createBukkitSkinRepository(plugin = plugin, ioDispatcher = coreModule.dispatchers.IO)
     }
 
     private val exposedModule: ExposedModule by lazy {
@@ -89,7 +97,7 @@ internal class RootModule(plugin: LifecyclePlugin) {
             coreModule = coreModule,
             ratingPlayerModule = ratingPlayerModule,
             ratingPlayersModule = ratingPlayersModule,
-            skinSource = AutoSkinSource().toCached(coreModule.dispatchers.IO.limitedParallelism(4))
+            skinRepository = skinRepository
         )
     }
 
@@ -119,6 +127,7 @@ internal class RootModule(plugin: LifecyclePlugin) {
         get() = listOf(
             coreModule.lifecycle,
             bukkitModule.lifecycle,
+            skinRepository.lifecycle,
             exposedModule.lifecycle,
             ratingStorageModule.lifecycle,
             commandsModule.lifecycle,
@@ -127,7 +136,21 @@ internal class RootModule(plugin: LifecyclePlugin) {
         )
 
     val lifecycle: Lifecycle = Lifecycle.Lambda(
-        onEnable = { lifecycles.forEach(Lifecycle::onEnable) },
+        onEnable = {
+            lifecycles.forEach(Lifecycle::onEnable)
+            coreModule.ioScope.launch {
+                val owners = ratingStorageModule.ratedUsersCache
+                    .fetchUsersTotalRating()
+                    .mapNotNull { ratedUser ->
+                        val uuid = runCatching { UUID.fromString(ratedUser.user.minecraftUUID) }
+                            .propagateCancellationException()
+                            .getOrNull()
+                            ?: return@mapNotNull null
+                        SkinOwner(uuid = uuid, name = ratedUser.user.minecraftName)
+                    }
+                skinRepository.warmUp(owners)
+            }
+        },
         onReload = { lifecycles.forEach(Lifecycle::onReload) },
         onDisable = { lifecycles.forEach(Lifecycle::onDisable) },
     )

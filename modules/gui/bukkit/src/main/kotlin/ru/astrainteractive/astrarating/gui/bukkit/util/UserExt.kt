@@ -10,9 +10,7 @@ internal val User.offlinePlayer: OfflinePlayer
     get() = Bukkit.getOfflinePlayer(UUID.fromString(minecraftUUID))
 
 internal val User.normalName: String
-    get() = offlinePlayer.name
-        ?: Bukkit.getOfflinePlayer(minecraftName).name
-        ?: minecraftName
+    get() = offlinePlayer.name ?: minecraftName
 
 internal fun User.toSkinOwner(): SkinOwner {
     return SkinOwner(uuid = UUID.fromString(minecraftUUID), name = minecraftName)

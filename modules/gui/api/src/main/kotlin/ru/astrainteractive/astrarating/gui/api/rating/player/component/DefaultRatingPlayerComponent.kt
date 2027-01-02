@@ -28,7 +28,7 @@ internal class DefaultRatingPlayerComponent(
             playerName = playerName,
             playerUUID = playerUUID,
             allRatings = emptyList(),
-            sort = UserRatingsSort.Rating(true),
+            sort = UserRatingsSort.Rating(false),
             isLoading = false
         )
     )
@@ -48,9 +48,9 @@ internal class DefaultRatingPlayerComponent(
             val userRatings = ratingRepository.fetchUserRatings(model.value.playerUUID)
                 .onFailure { t -> error(t) { "#reload ratings of ${model.value.playerName} failed" } }
                 .getOrDefault(emptyList())
-            model.update { currentModel -> currentModel.copy(allRatings = userRatings) }
-            onSortClicked()
-            model.update { currentModel -> currentModel.copy(isLoading = false) }
+            model.update { currentModel ->
+                currentModel.copy(allRatings = userRatings.sortedBy(currentModel.sort), isLoading = false)
+            }
         }
     }
 
