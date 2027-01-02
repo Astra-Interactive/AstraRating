@@ -24,7 +24,11 @@ dependencies {
     implementation(projects.modules.gui.api)
     implementation(projects.modules.data.dao)
 
+    testImplementation(libs.minecraft.astralibs.test.fixtures)
     testImplementation(libs.minecraft.brigadier)
     testImplementation(libs.minecraft.kyori.api)
+    testImplementation(libs.minecraft.kyori.legacy)
+    testImplementation(libs.minecraft.kyori.minimessage)
+    testImplementation(libs.minecraft.kyori.plain)
     testImplementation(libs.tests.kotlin.test)
 }

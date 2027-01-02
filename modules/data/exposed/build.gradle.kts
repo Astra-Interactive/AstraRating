@@ -28,6 +28,7 @@ dependencies {
 
     testImplementation(libs.driver.jdbc)
     testImplementation(libs.kotlin.coroutines.test)
+    testImplementation(libs.minecraft.astralibs.test.fixtures)
     testImplementation(libs.minecraft.kyori.api)
     testImplementation(libs.tests.kotlin.test)
     testImplementation(testFixtures(projects.modules.data.dao))

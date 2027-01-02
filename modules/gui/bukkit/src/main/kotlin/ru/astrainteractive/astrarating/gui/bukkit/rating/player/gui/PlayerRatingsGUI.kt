@@ -3,20 +3,18 @@
 package ru.astrainteractive.astrarating.gui.bukkit.rating.player.gui
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryOpenEvent
 import ru.astrainteractive.astralibs.coroutines.withTimings
 import ru.astrainteractive.astralibs.menu.clicker.Click
+import ru.astrainteractive.astralibs.menu.core.bindPaginator
 import ru.astrainteractive.astralibs.menu.core.clear
 import ru.astrainteractive.astralibs.menu.core.setInventorySlot
 import ru.astrainteractive.astralibs.menu.holder.DefaultPlayerHolder
@@ -32,7 +30,9 @@ import ru.astrainteractive.astralibs.menu.paginator.api.setMaxItems
 import ru.astrainteractive.astralibs.menu.paginator.model.indexOfSlot
 import ru.astrainteractive.astralibs.menu.paginator.model.isFirstPage
 import ru.astrainteractive.astralibs.menu.paginator.model.isLastPage
+import ru.astrainteractive.astralibs.menu.slot.GuiLoadingIndicator
 import ru.astrainteractive.astralibs.menu.slot.InventorySlot
+import ru.astrainteractive.astralibs.menu.slot.LoadingTitleProvider
 import ru.astrainteractive.astralibs.server.permission.asKPermissible
 import ru.astrainteractive.astralibs.server.util.asOnlineMinecraftPlayer
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingConfig
@@ -43,7 +43,6 @@ import ru.astrainteractive.astrarating.gui.api.router.api.GuiRouter
 import ru.astrainteractive.astrarating.gui.bukkit.context.SlotContext
 import ru.astrainteractive.astrarating.gui.bukkit.item.api.ButtonItemResolver
 import ru.astrainteractive.astrarating.gui.bukkit.model.RatingSlotKey
-import ru.astrainteractive.astrarating.gui.bukkit.slot.GuiLoadingIndicator
 import ru.astrainteractive.astrarating.gui.bukkit.slot.backPageSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.killEventSlot
 import ru.astrainteractive.astrarating.gui.bukkit.slot.nextPageSlot
@@ -68,6 +67,8 @@ internal class PlayerRatingsGUI(
     buttonItemResolver: ButtonItemResolver,
     private val dispatchers: KotlinDispatchers
 ) : InventoryMenu() {
+    override val cancelClicksByDefault: Boolean = true
+
     override val childComponents: List<CoroutineScope>
         get() = listOf(ratingPlayerComponent)
 
@@ -79,8 +80,7 @@ internal class PlayerRatingsGUI(
 
     private val guiLoadingIndicator = GuiLoadingIndicator(
         menu = this,
-        translation = translationKrate.getValue(),
-        locale = locale
+        titleProvider = LoadingTitleProvider { translation.menu.loading.toComponent(locale) }
     )
 
     private val slotContext = SlotContext(
@@ -140,11 +140,6 @@ internal class PlayerRatingsGUI(
             .asKPermissible()
             .hasPermission(AstraRatingPermission.DeleteReport)
 
-    override fun onInventoryClickEvent(e: InventoryClickEvent) {
-        super.onInventoryClickEvent(e)
-        e.isCancelled = true
-    }
-
     private fun setManageButtons() {
         if (!paginator.context.isFirstPage) setInventorySlot(prevPageButton)
         if (!paginator.context.isLastPage) setInventorySlot(nextPageButton)
@@ -203,7 +198,7 @@ internal class PlayerRatingsGUI(
                 if (model.isLoading) {
                     clear()
                     setManageButtons()
-                    guiLoadingIndicator.display(menuScope)
+                    guiLoadingIndicator.display()
                     return@onEach
                 }
                 guiLoadingIndicator.stop()
@@ -212,9 +207,6 @@ internal class PlayerRatingsGUI(
             .flowOn(dispatchers.Main)
             .launchIn(menuScope)
 
-        paginator.paginatorContextStateFlow
-            .drop(1)
-            .onEach { withContext(dispatchers.Main) { render() } }
-            .launchIn(menuScope)
+        bindPaginator(paginator = paginator, mainDispatcher = dispatchers.Main)
     }
 }

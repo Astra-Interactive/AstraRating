@@ -4,6 +4,8 @@ package ru.astrainteractive.astrarating.core.settings.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import ru.astrainteractive.astralibs.command.api.exception.CommandErrorMessages
+import ru.astrainteractive.astralibs.command.api.reload.ReloadMessages
 import ru.astrainteractive.astralibs.localization.component.LocalizableComponent
 import ru.astrainteractive.astralibs.localization.component.replace
 import ru.astrainteractive.astralibs.localization.locale.MinecraftLocales
@@ -31,64 +33,64 @@ data class AstraRatingTranslation(
     @Serializable
     data class CommandError(
         @SerialName("unknown_error")
-        val unknownError: LocalizedText = LocalizedText.build {
+        override val unknownError: LocalizedText = LocalizedText.build {
             translation(MinecraftLocales.RU_RU, "&4Неизвестная ошибка")
             translation(MinecraftLocales.EN_US, "&4Unknown error")
         },
         @SerialName("wrong_usage")
-        val wrongUsage: LocalizedText = PREFIX.concat(
+        override val wrongUsage: LocalizedText = PREFIX.concat(
             LocalizedText.build {
                 translation(MinecraftLocales.RU_RU, "&3Команда введена неверно")
                 translation(MinecraftLocales.EN_US, "&3Wrong command usage")
             }
         ),
         @SerialName("no_permission")
-        val noPermission: LocalizedText = PREFIX.concat(
+        override val noPermission: LocalizedText = PREFIX.concat(
             LocalizedText.build {
                 translation(MinecraftLocales.RU_RU, "&4У вас нет прав!")
                 translation(MinecraftLocales.EN_US, "&4You don't have permission!")
             }
         ),
         @SerialName("players_only")
-        val playersOnly: LocalizedText = PREFIX.concat(
+        override val playersOnly: LocalizedText = PREFIX.concat(
             LocalizedText.build {
                 translation(MinecraftLocales.RU_RU, "&4Эта команда только для игроков!")
                 translation(MinecraftLocales.EN_US, "&4Only players can use this command!")
             }
         ),
         @SerialName("player_not_found")
-        val playerNotFound: LocalizedText = PREFIX.concat(
+        override val playerNotFound: LocalizedText = PREFIX.concat(
             LocalizedText.build {
                 translation(MinecraftLocales.RU_RU, "&4Такого игрока нет!")
                 translation(MinecraftLocales.EN_US, "&4There is no such player!")
             }
         ),
         @SerialName("invalid_argument")
-        val invalidArgument: LocalizedText = PREFIX.concat(
+        override val invalidArgument: LocalizedText = PREFIX.concat(
             LocalizedText.build {
                 translation(MinecraftLocales.RU_RU, "&4Неверное значение аргумента!")
                 translation(MinecraftLocales.EN_US, "&4Invalid argument value!")
             }
         )
-    )
+    ) : CommandErrorMessages
 
     @Serializable
     data class Reload(
         @SerialName("started")
-        val started: LocalizedText = PREFIX.concat(
+        override val started: LocalizedText = PREFIX.concat(
             LocalizedText.build {
                 translation(MinecraftLocales.RU_RU, "&3Перезагружаю плагин")
                 translation(MinecraftLocales.EN_US, "&3Reloading the plugin")
             }
         ),
         @SerialName("completed")
-        val completed: LocalizedText = PREFIX.concat(
+        override val completed: LocalizedText = PREFIX.concat(
             LocalizedText.build {
                 translation(MinecraftLocales.RU_RU, "&3Плагин перезагружен")
                 translation(MinecraftLocales.EN_US, "&3Reload complete")
             }
         )
-    )
+    ) : ReloadMessages
 
     @Serializable
     data class RatingChange(

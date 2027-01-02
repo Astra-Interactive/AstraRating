@@ -3,8 +3,8 @@
 package ru.astrainteractive.astrarating.core.settings.model
 
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import ru.astrainteractive.astralibs.localization.component.LocalizableComponent
+import ru.astrainteractive.astralibs.localization.component.toPlainText
 import ru.astrainteractive.astralibs.localization.locale.MinecraftLocales
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,9 +12,7 @@ import kotlin.test.assertEquals
 class AstraRatingTranslationTest {
     private val translation = AstraRatingTranslation()
 
-    private fun plainText(text: LocalizableComponent): String {
-        return PlainTextComponentSerializer.plainText().serialize(text.toComponent(MinecraftLocales.EN_US))
-    }
+    private fun plainText(text: LocalizableComponent): String = text.toPlainText(MinecraftLocales.EN_US)
 
     /** Flattens a tree to `§` codes, so differently nested trees with the same look compare equal. */
     private fun visualForm(text: LocalizableComponent): String {

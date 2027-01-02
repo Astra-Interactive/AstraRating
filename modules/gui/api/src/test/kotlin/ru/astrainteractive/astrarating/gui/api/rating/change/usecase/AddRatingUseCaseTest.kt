@@ -6,12 +6,12 @@ import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import ru.astrainteractive.astralibs.server.permission.KPermissible
 import ru.astrainteractive.astralibs.server.permission.Permission
+import ru.astrainteractive.astralibs.testing.permission.FakeKPermissible
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingConfig
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingPermission
 import ru.astrainteractive.astrarating.data.dao.rating.fake.FakeRatingRepository
 import ru.astrainteractive.astrarating.data.dao.rating.model.RatingType
 import ru.astrainteractive.astrarating.data.dao.rating.model.User
-import ru.astrainteractive.astrarating.gui.api.rating.change.fake.FakeKPermissible
 import ru.astrainteractive.astrarating.gui.api.rating.change.model.AddRatingResult
 import ru.astrainteractive.astrarating.gui.api.rating.change.model.RatingPlayer
 import ru.astrainteractive.klibs.kstorage.api.asCachedMutableKrate
@@ -40,13 +40,23 @@ class AddRatingUseCaseTest {
     )
     private val ratedPlayer = player(name = "Rated", uuid = "5a6a6c1e-2f9b-3d17-9a5b-1d2a6f2b7c11")
 
+    private fun fakePermissible(
+        grantedPermissions: Set<Permission> = emptySet(),
+        permissionSizes: Map<Permission, Int> = emptyMap()
+    ): KPermissible {
+        return FakeKPermissible(
+            grantedPermissions = grantedPermissions.mapTo(mutableSetOf(), Permission::value),
+            permissionSizes = permissionSizes.mapKeys { (permission, _) -> permission.value }
+        )
+    }
+
     private fun player(
         name: String,
         uuid: String,
         grantedPermissions: Set<Permission> = emptySet(),
         permissionSizes: Map<Permission, Int> = emptyMap(),
         hasPlayedBefore: Boolean = true,
-        permissible: KPermissible? = FakeKPermissible(grantedPermissions, permissionSizes)
+        permissible: KPermissible? = fakePermissible(grantedPermissions, permissionSizes)
     ): RatingPlayer {
         return RatingPlayer(
             uuid = UUID.fromString(uuid),
@@ -163,7 +173,7 @@ class AddRatingUseCaseTest {
             val creator = player(
                 name = creator.name,
                 uuid = creator.uuid.toString(),
-                permissible = FakeKPermissible(
+                permissible = fakePermissible(
                     grantedPermissions = setOf(AstraRatingPermission.Vote),
                     permissionSizes = mapOf(AstraRatingPermission.MaxRatePerDay to 5)
                 )
@@ -193,7 +203,7 @@ class AddRatingUseCaseTest {
             val creator = player(
                 name = creator.name,
                 uuid = creator.uuid.toString(),
-                permissible = FakeKPermissible(
+                permissible = fakePermissible(
                     grantedPermissions = setOf(AstraRatingPermission.Vote),
                     permissionSizes = mapOf(AstraRatingPermission.SinglePlayerPerDay to 3)
                 )

@@ -7,21 +7,27 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import ru.astrainteractive.astralibs.server.player.OnlineKPlayer
+import ru.astrainteractive.astralibs.testing.player.FakeOnlineKPlayer
+import ru.astrainteractive.astralibs.testing.server.FakePlatformServer
 import ru.astrainteractive.astrarating.data.dao.rating.fake.FakeRatingCache
-import ru.astrainteractive.astrarating.data.exposed.rating.warmup.fake.FakeOnlineKPlayer
-import ru.astrainteractive.astrarating.data.exposed.rating.warmup.fake.FakePlatformServer
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 internal class RatingCacheWarmUpTest {
     private val ratingCache = FakeRatingCache()
-    private val tester = FakeOnlineKPlayer(UUID.fromString("f3d28cb0-7225-3cb1-baeb-2dadd2be89ae"), "tester")
-    private val builder = FakeOnlineKPlayer(UUID.fromString("0b9f4d1e-0c7a-3b8a-9d65-2c2f0f3e9a11"), "builder")
+    private val tester = FakeOnlineKPlayer(
+        uuid = UUID.fromString("f3d28cb0-7225-3cb1-baeb-2dadd2be89ae"),
+        name = "tester"
+    )
+    private val builder = FakeOnlineKPlayer(
+        uuid = UUID.fromString("0b9f4d1e-0c7a-3b8a-9d65-2c2f0f3e9a11"),
+        name = "builder"
+    )
 
     private fun TestScope.createWarmUp(onlinePlayers: List<OnlineKPlayer>): RatingCacheWarmUp {
         return RatingCacheWarmUp(
-            platformServer = FakePlatformServer(onlinePlayers),
+            platformServer = FakePlatformServer(onlinePlayers = onlinePlayers),
             ratingCache = ratingCache,
             ioScope = backgroundScope
         )
