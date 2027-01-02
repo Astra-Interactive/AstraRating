@@ -33,7 +33,7 @@ internal class DefaultRatingPlayerComponent(
     playerUUID: UUID,
     private val ratingRepository: RatingRepository,
     private val dispatchers: KotlinDispatchers,
-    private val skinSource: SkinSource
+    skinSource: SkinSource
 ) : RatingPlayerComponent,
     CoroutineFeature by CoroutineFeature.Default(dispatchers.Main).withTimings(),
     Logger by JUtiltLogger("AstraRating-RatingPlayerComponent") {
@@ -82,10 +82,7 @@ internal class DefaultRatingPlayerComponent(
         launch(dispatchers.IO) {
             val newSort = SORTS.nextAfter(internalModel.value.sort, backwards = isRightClick)
             internalModel.update { currentModel ->
-                currentModel.copy(
-                    sort = newSort,
-                    allRatings = currentModel.allRatings.sortedWithSkinsBy(newSort)
-                )
+                currentModel.copy(sort = newSort, allRatings = currentModel.allRatings.sortedWithSkinsBy(newSort))
             }
         }
     }

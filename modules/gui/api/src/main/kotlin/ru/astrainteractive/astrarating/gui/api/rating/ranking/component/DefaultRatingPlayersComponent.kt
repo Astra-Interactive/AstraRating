@@ -27,7 +27,7 @@ import ru.astrainteractive.klibs.mikro.core.dispatchers.KotlinDispatchers
 internal class DefaultRatingPlayersComponent(
     private val ratedUsersCache: RatedUsersCache,
     dispatchers: KotlinDispatchers,
-    private val skinSource: SkinSource
+    skinSource: SkinSource
 ) : RatingPlayersComponent,
     CoroutineFeature by CoroutineFeature.Default(dispatchers.Main).withTimings() {
     private val internalModel = MutableStateFlow(
