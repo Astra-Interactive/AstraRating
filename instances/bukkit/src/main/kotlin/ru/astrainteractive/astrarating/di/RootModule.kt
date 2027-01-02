@@ -11,9 +11,8 @@ import ru.astrainteractive.astralibs.lifecycle.Lifecycle
 import ru.astrainteractive.astralibs.lifecycle.LifecyclePlugin
 import ru.astrainteractive.astralibs.server.bridge.BukkitPlatformServer
 import ru.astrainteractive.astralibs.server.bridge.PlatformServer
-import ru.astrainteractive.astralibs.skin.api.SkinRepository
+import ru.astrainteractive.astralibs.skin.di.BukkitSkinModule
 import ru.astrainteractive.astralibs.skin.model.SkinOwner
-import ru.astrainteractive.astralibs.skin.repository.BukkitSkinRepositoryFactory
 import ru.astrainteractive.astrarating.command.di.CommandsModule
 import ru.astrainteractive.astrarating.core.di.BukkitModule
 import ru.astrainteractive.astrarating.core.di.CoreModule
@@ -44,8 +43,8 @@ internal class RootModule(plugin: LifecyclePlugin) {
         BukkitModule(plugin)
     }
 
-    private val skinRepository: SkinRepository by lazy {
-        BukkitSkinRepositoryFactory(plugin = plugin, ioDispatcher = coreModule.dispatchers.IO).create()
+    private val skinModule: BukkitSkinModule by lazy {
+        BukkitSkinModule(plugin = plugin, ioDispatcher = coreModule.dispatchers.IO)
     }
 
     private val exposedModule: ExposedModule by lazy {
@@ -97,7 +96,7 @@ internal class RootModule(plugin: LifecyclePlugin) {
             coreModule = coreModule,
             ratingPlayerModule = ratingPlayerModule,
             ratingPlayersModule = ratingPlayersModule,
-            skinRepository = skinRepository
+            menuSkinBinderFactory = skinModule.menuSkinBinderFactory
         )
     }
 
@@ -127,7 +126,7 @@ internal class RootModule(plugin: LifecyclePlugin) {
         get() = listOf(
             coreModule.lifecycle,
             bukkitModule.lifecycle,
-            skinRepository.lifecycle,
+            skinModule.lifecycle,
             exposedModule.lifecycle,
             ratingStorageModule.lifecycle,
             commandsModule.lifecycle,
@@ -148,7 +147,7 @@ internal class RootModule(plugin: LifecyclePlugin) {
                             ?: return@mapNotNull null
                         SkinOwner(uuid = uuid, name = ratedUser.user.minecraftName)
                     }
-                skinRepository.warmUp(owners)
+                skinModule.skinRepository.warmUp(owners)
             }
         },
         onReload = { lifecycles.forEach(Lifecycle::onReload) },

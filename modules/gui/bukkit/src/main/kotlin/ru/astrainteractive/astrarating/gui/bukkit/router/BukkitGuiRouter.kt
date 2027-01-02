@@ -40,7 +40,7 @@ internal class BukkitGuiRouter(
                         translationKrate = coreModule.translationKrate,
                         buttonItemResolver = buttonItemResolver,
                         dispatchers = coreModule.dispatchers,
-                        skinBinder = menuSkinBinderFactory.create()
+                        skinBinder = menuSkinBinderFactory.invoke()
                     ).inventory
 
                     is GuiRouter.Route.PlayerRating -> PlayerRatingsGUI(
@@ -55,7 +55,7 @@ internal class BukkitGuiRouter(
                         translationKrate = coreModule.translationKrate,
                         buttonItemResolver = buttonItemResolver,
                         dispatchers = coreModule.dispatchers,
-                        skinBinder = menuSkinBinderFactory.create()
+                        skinBinder = menuSkinBinderFactory.invoke()
                     ).inventory
                 }
                 player.openInventory(inventory)
