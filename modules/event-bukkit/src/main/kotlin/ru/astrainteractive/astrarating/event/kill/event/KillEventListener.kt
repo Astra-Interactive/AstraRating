@@ -2,10 +2,10 @@ package ru.astrainteractive.astrarating.event.kill.event
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.event.EventHandler
 import org.bukkit.event.entity.PlayerDeathEvent
 import ru.astrainteractive.astralibs.event.EventListener
+import ru.astrainteractive.astralibs.localization.component.toPlainText
 import ru.astrainteractive.astralibs.server.util.asKAudience
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingTranslation
 import ru.astrainteractive.astrarating.data.dao.rating.model.NewUser
@@ -14,7 +14,6 @@ import ru.astrainteractive.astrarating.event.kill.usecase.LowerKillerRatingUseCa
 import ru.astrainteractive.klibs.kstorage.api.CachedKrate
 import ru.astrainteractive.klibs.kstorage.api.getValue
 import ru.astrainteractive.klibs.mikro.core.dispatchers.KotlinDispatchers
-import java.util.Locale
 
 internal class KillEventListener(
     translationKrate: CachedKrate<AstraRatingTranslation>,
@@ -30,11 +29,10 @@ internal class KillEventListener(
         val killerPlayer = killedPlayer.killer ?: return
 
         scope.launch(dispatchers.IO) {
-            val reasonComponent = translation.playerKill.reason(killedPlayer.name).toComponent(Locale.ROOT)
             val result = lowerKillerRatingUseCase.invoke(
                 killer = NewUser(minecraftUUID = killerPlayer.uniqueId, minecraftName = killerPlayer.name),
                 killedPlayerUUID = killedPlayer.uniqueId,
-                reason = PlainTextComponentSerializer.plainText().serialize(reasonComponent)
+                reason = translation.playerKill.reason(killedPlayer.name).toPlainText()
             )
             if (result == LowerKillerRatingResult.Lowered) {
                 killerPlayer.asKAudience().sendMessage(translation.playerKill.ratingLowered(killedPlayer.name))

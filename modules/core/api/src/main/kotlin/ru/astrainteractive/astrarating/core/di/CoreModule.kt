@@ -1,12 +1,12 @@
 package ru.astrainteractive.astrarating.core.di
 
-import com.charleskorn.kaml.PolymorphismStyle
-import com.charleskorn.kaml.Yaml
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.StringFormat
 import ru.astrainteractive.astralibs.command.api.brigadier.command.MultiplatformCommand
-import ru.astrainteractive.astralibs.coroutines.withTimings
+import ru.astrainteractive.astralibs.coroutines.CoroutineScopes
+import ru.astrainteractive.astralibs.coroutines.DefaultCoroutineScopes
 import ru.astrainteractive.astralibs.lifecycle.Lifecycle
+import ru.astrainteractive.astralibs.lifecycle.compositeLifecycle
 import ru.astrainteractive.astralibs.util.YamlStringFormat
 import ru.astrainteractive.astralibs.util.parseOrWriteIntoDefault
 import ru.astrainteractive.astrarating.core.settings.migration.migrateConfigToSnakeCase
@@ -14,7 +14,6 @@ import ru.astrainteractive.astrarating.core.settings.model.AstraRatingConfig
 import ru.astrainteractive.astrarating.core.settings.model.AstraRatingTranslation
 import ru.astrainteractive.klibs.kstorage.api.asStateFlowMutableKrate
 import ru.astrainteractive.klibs.kstorage.api.impl.DefaultMutableKrate
-import ru.astrainteractive.klibs.mikro.core.coroutines.CoroutineFeature
 import ru.astrainteractive.klibs.mikro.core.dispatchers.KotlinDispatchers
 import ru.astrainteractive.klibs.mikro.core.logging.JUtiltLogger
 import ru.astrainteractive.klibs.mikro.core.logging.Logger
@@ -27,13 +26,7 @@ class CoreModule(
 ) : Logger by JUtiltLogger("AstraRating-CoreModule") {
 
     val yamlStringFormat: StringFormat by lazy {
-        YamlStringFormat(
-            configuration = Yaml.default.configuration.copy(
-                encodeDefaults = true,
-                strictMode = false,
-                polymorphismStyle = PolymorphismStyle.Property
-            ),
-        )
+        YamlStringFormat.withPropertyPolymorphism()
     }
     val translationKrate = DefaultMutableKrate(
         factory = ::AstraRatingTranslation,
@@ -58,20 +51,26 @@ class CoreModule(
             )
         }
     ).asStateFlowMutableKrate()
-    val ioScope = CoroutineFeature.IO.withTimings()
-    val mainScope = CoroutineFeature.Default(dispatchers.Main)
-    val unconfinedScope = CoroutineFeature.Unconfined.withTimings()
+
+    private val coroutineScopes: CoroutineScopes = DefaultCoroutineScopes(dispatchers = dispatchers, logger = this)
+
+    val ioScope: CoroutineScope
+        get() = coroutineScopes.ioScope
+    val mainScope: CoroutineScope
+        get() = coroutineScopes.mainScope
+    val unconfinedScope: CoroutineScope
+        get() = coroutineScopes.unconfinedScope
+
     val lifecycle: Lifecycle by lazy {
-        Lifecycle.Lambda(
-            onReload = {
-                configKrate.getValue()
-                translationKrate.getValue()
-            },
-            onDisable = {
-                unconfinedScope.cancel()
-                ioScope.cancel()
-                mainScope.cancel()
-            }
+        compositeLifecycle(
+            coroutineScopes,
+            Lifecycle.Lambda(
+                onReload = {
+                    configKrate.getValue()
+                    translationKrate.getValue()
+                }
+            ),
+            logger = this
         )
     }
 }
